@@ -97,7 +97,7 @@ go test ./module2-crossbar/...          # Module-scoped testing
 - **Accuracy-first policy:** See `docs/research/honesty-audit.md` for verified claims and removed/unverified claims.
 - **TDD hard rule:** Any behavior change, bug fix, refactor, public API change, physics model change, GUI workflow change, or validation logic change must start with a failing automated test. Record the RED failure, make the minimum change to pass, then record GREEN verification.
 - **Commit before pushing:** `go test ./...` must pass.
-- **Evidence lives in tracked files:** any acceptance script, manual test script or result record that an issue cites must be in a git-tracked folder, for example `docs/internals/testing/`. Do not cite paths under ignored folders such as `docs/internals/superpowers/`. Raw run output, such as logs and `artifacts/`, may stay ignored if a tracked file records its path and SHA-256.
+- **Evidence lives in tracked files:** any acceptance script, manual test script or result record that an issue cites must be in a git-tracked folder, for example `docs/internals/testing/`. Do not cite paths in folders that `.gitignore` excludes, such as private planning folders. Raw run output, such as logs and `artifacts/`, may stay ignored if a tracked file records its path and SHA-256.
 
 ### Testing Requirements
 
