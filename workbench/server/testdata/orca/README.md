@@ -2,7 +2,7 @@
 
 These **invented synthetic values are not physics validation, device measurements,
 or a human Orca PASS**. This fixture supplies only local manual tasks 7–9 from the
-[Orca acceptance script](../../../../docs/internals/superpowers/specs/2026-10-25-accessible-browser-workbench-orca-acceptance.md).
+[Orca acceptance script](../../../../docs/internals/testing/browser-workbench-orca-acceptance.md).
 It does not supply presentation/edit/conflict/restart/multipage/hosted-Worker/import
 fixtures. Unprovided setups and actual Firefox/Linux/Orca, HYS and installed-tool
 acceptance remain **NOT RUN**. No production endpoint, flag, schema or default

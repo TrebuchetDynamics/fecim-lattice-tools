@@ -40,6 +40,7 @@ Keep native persistence/root handles, external tools, GPU/Vulkan and file loggin
 - Physics/defaults in TypeScript: creates scientific model drift and another provenance authority.
 - Native Go persistence/CLI entry points copied directly into browser execution: compilation alone does not provide browser filesystem/process capabilities.
 - GPU/WebGPU rewrite or a different WASM compiler now: not needed to reuse existing CPU Go models; no performance evidence justifies this new kernel/semantic surface.
+- Rust core with a Tauri desktop shell (considered 2026-12-03, declined by the owner): Go WebAssembly already meets the browser goal with byte-identical parity. A port would replace that with tolerance-based parity and rebuild React views that already exist. Look at this again only if real Orca testing or later use shows a problem that Rust or a native shell would fix. Examples are a measured computation that is too slow in Go or WebAssembly, or a need for an installed desktop window. A Tauri shell around the existing UI and Go core is a smaller, separate option from a Rust rewrite.
 
 ## Evidence and limits
 
