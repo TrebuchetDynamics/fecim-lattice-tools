@@ -6,7 +6,7 @@ require (
 	fyne.io/fyne/v2 v2.8.2
 	github.com/charmbracelet/bubbles v1.0.0
 	github.com/charmbracelet/bubbletea v1.3.10
-	github.com/charmbracelet/lipgloss v1.1.0
+	github.com/charmbracelet/lipgloss v1.1.1
 	github.com/danielgtaylor/huma/v2 v2.41.0
 	github.com/go-gl/glfw/v3.4/glfw v0.1.0-pre.2
 	github.com/vulkan-go/vulkan v0.0.0-20221209234627-c0a353ae26c8
