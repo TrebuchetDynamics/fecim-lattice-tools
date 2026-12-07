@@ -4,7 +4,7 @@ go 1.26.11
 
 require (
 	fyne.io/fyne/v2 v2.8.2
-	github.com/charmbracelet/bubbles v1.0.0
+	github.com/charmbracelet/bubbles v1.0.1
 	github.com/charmbracelet/bubbletea v1.3.10
 	github.com/charmbracelet/lipgloss v1.1.0
 	github.com/danielgtaylor/huma/v2 v2.41.0
