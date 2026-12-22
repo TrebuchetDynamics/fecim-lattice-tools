@@ -3,6 +3,7 @@ package docs
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"fecim-lattice-tools/workbench/hysteresis"
@@ -24,6 +25,22 @@ func TestDocsWebPort(t *testing.T) {
 	}
 	if _, err = p.Apply(context.Background(), moduleapi.Command{Action: "search", Revision: 0}); err == nil {
 		t.Fatal("stale command accepted")
+	}
+	if _, err = p.Apply(context.Background(), moduleapi.Command{Action: "search", Revision: s.Revision, Input: map[string]string{"query": "candidate backend", "category": "Glossary"}}); err != nil {
+		t.Fatal(err)
+	}
+	glossary, err := p.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(glossary.Page.Results, func(hit SearchResult) bool { return hit.DocPath == "glossary" }) {
+		t.Fatalf("candidate backend search did not find the glossary: %+v", glossary.Page.Results)
+	}
+	if glossary.Document == nil || glossary.Document.ID != "glossary" {
+		t.Fatal("glossary not open")
+	}
+	if !slices.Contains(glossary.Document.Headings, Heading{Text: "Candidate backend", Level: 3, Anchor: "candidate-backend"}) {
+		t.Fatal("glossary missing the Candidate backend heading and anchor")
 	}
 	b := NewBridge()
 	wire, _ := json.Marshal(hysteresis.Envelope{Identity: Identity(), Session: "docs-test", Request: 1, Operation: "search", Input: json.RawMessage(`{"query":"zzzznotincorpus","page":"1"}`)})
