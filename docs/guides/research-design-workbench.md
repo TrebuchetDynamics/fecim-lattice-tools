@@ -29,7 +29,7 @@ The source-built React application offers the same **Projects → Configuration 
 
 ### Build and open locally
 
-Use Node 24.19.0, npm 11.17.0 and the exact Go 1.26.10 toolchain in `go.mod`:
+Use Node 24.19.0, npm 11.17.0 and the exact Go 1.26.12 toolchain in `go.mod`:
 
 ```bash
 make build-browser

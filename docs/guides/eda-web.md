@@ -4,7 +4,7 @@ Module 6 is an educational design-artifact workflow, not a tapeout or foundry-si
 
 ## Start locally
 
-Use the pinned build tools documented in [web/README.md](../../web/README.md): Go 1.26.10, Node 24.19.0 and npm 11.17.0. Node is build-only.
+Use the pinned build tools documented in [web/README.md](../../web/README.md): Go 1.26.12, Node 24.19.0 and npm 11.17.0. Node is build-only.
 
 ```sh
 make build-browser
