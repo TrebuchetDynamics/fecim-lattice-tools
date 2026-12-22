@@ -77,7 +77,7 @@ Playwright owns two private static servers at `AUTOWORK_PORT_BASE` and `+1` (sta
 
 The route budget case measures **all actual HTTP assets** from cold navigation through the first paused signed Go-default Sine result and complete first table page, in three fresh contexts. Its server negotiates Brotli and adds 100 ms request RTT on one aggregate 10 Mb/s response schedule; no host networking changes. Gates: full route ≤2 MiB Brotli, each cold result ≤5 s; module/runtime/Worker ≤6 MiB raw, ≤1.5 MiB Brotli and ≤2 MiB gzip. Results include identity, asset totals, resource filter and per-run timing in `route-budget.json` attachments and `ROUTE_BUDGET` log records. These private-host results are not CDN, low-end-device or real-time guarantees.
 
-See [WASM gate evidence](../docs/internals/testing/wasm-parity-gate.md#5-shared-react-route-qualification) and [production transport/parity instructions](../validation/wasm/README.md). DOM, keyboard/focus, narrow-width/200% text and automated accessibility checks **do not qualify Orca speech**. Real Orca + Firefox/Linux acceptance for hosted and authenticated local profiles remains the separate [manual gate](../docs/internals/superpowers/specs/2026-10-25-accessible-browser-workbench-orca-acceptance.md).
+See [WASM gate evidence](../docs/internals/testing/wasm-parity-gate.md#5-shared-react-route-qualification) and [production transport/parity instructions](../validation/wasm/README.md). DOM, keyboard/focus, narrow-width/200% text and automated accessibility checks **do not qualify Orca speech**. Real Orca + Firefox/Linux acceptance for hosted and authenticated local profiles remains the separate [manual gate](../docs/internals/testing/browser-workbench-orca-acceptance.md).
 
 ## Cloudflare Pages output
 
