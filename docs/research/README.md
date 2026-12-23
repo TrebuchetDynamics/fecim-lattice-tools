@@ -120,6 +120,7 @@ Synthesized analyses of key technical areas:
 | Review | Topic | Key Findings |
 |--------|-------|-------------|
 | [literature-review/crossbar-circuits.md](literature-review/) | Crossbar circuits | FeCAP eliminates sneak paths; 4-bit DAC/ADC is optimal |
+| [Shin–Tour α-In₂Se₃ evidence scan](literature-review/shin-in2se3/report.md) | FWF-synthesized α-In₂Se₃ | DOI-first recovery; reported FET pulse response versus estimated MNIST accuracy |
 | [papers/TOPIC_SUMMARIES.md](papers/TOPIC_SUMMARIES.md) | All 23 topics | Strategic summary per topic |
 
 ### Key Findings from 2025-2026 Review
