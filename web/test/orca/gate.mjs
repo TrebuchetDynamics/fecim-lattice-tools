@@ -1,5 +1,8 @@
 // Imported only by the private hosted pre-transform. Never send adapter data.
 const channel = new BroadcastChannel(__ORCA_CHANNEL__);
+// A reload loses the spent IDs. Require Control to echo this document's
+// challenge before reserving a trial, even on the same preview channel.
+const study = crypto.randomUUID();
 const seen = new Set();
 let trial;
 
@@ -19,8 +22,13 @@ function finish(invalid) {
   current.resume?.();
 }
 
-channel.onmessage = ({ data: { type, id, armed, invalid } }) => {
-  if (type === 'arm' && !armed && !seen.has(id)) {
+channel.onmessage = ({ data: { type, id, armed, invalid, challenge, echo } }) => {
+  if (type === 'arm' && !armed && !challenge && !seen.has(id)) {
+    if (!echo) {
+      channel.postMessage({ type, id, challenge: study });
+      return;
+    }
+    if (echo !== study) return;
     seen.add(id);
     if (trial) {
       channel.postMessage({ type: 'settled', id, invalid: true });

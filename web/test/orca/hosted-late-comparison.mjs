@@ -6,7 +6,7 @@ import { basename, join } from 'node:path';
 import { preview } from 'vite';
 import { chromium, firefox, expect } from '@playwright/test';
 import config from '../../playwright.config.mjs';
-import { buildFixture, hashes } from './fixture.mjs';
+import { buildFixture, hashes } from './late-comparison-fixture.mjs';
 
 const port = Number(process.env.AUTOWORK_PORT_BASE);
 assert(Number.isInteger(port) && port > 1024 && port <= 65535, 'Set AUTOWORK_PORT_BASE to your reserved loopback port');
@@ -104,20 +104,27 @@ async function journey(browser, dir) {
       await app.bringToFront();
     };
 
-    // Replay only spent controls. All real releases use the keyboard page.
-    await control.evaluate(name => {
+    // Replay the actual spent Arm exchange, including any document binding.
+    // All real releases use the keyboard page.
+    const observeArm = () => control.evaluateHandle(name => {
       const observer = new BroadcastChannel(name);
-      let spent;
+      const messages = [];
       observer.onmessage = ({ data }) => {
-        if (data.type === 'settled' && !spent) {
-          spent = data.id;
-          observer.postMessage({ type: 'arm', id: spent });
-        } else if (data.type === 'held' && spent) {
-          observer.postMessage({ type: 'release', id: spent });
-          observer.close();
-        }
+        if (data.type === 'arm' && !data.armed) messages.push(data);
+        if (data.armed) observer.onmessage = null;
+      };
+      return () => {
+        if (!messages.length) throw new Error('Missing Arm exchange');
+        for (const message of messages) observer.postMessage(message);
+        observer.onmessage = ({ data }) => {
+          if (data.type === 'held') {
+            observer.postMessage({ type: 'release', id: messages[0].id });
+            observer.close();
+          }
+        };
       };
     }, basename(dir));
+    const firstArm = await observeArm();
     await start();
     await runs.first().press('Space');
     await compare(); // same Go rejection, but no IDs: must not consume the arm
@@ -127,6 +134,7 @@ async function journey(browser, dir) {
     await expect(status).toHaveText('Armed');
     await hold();
     await settle();
+    await firstArm.evaluate(replay => replay());
     await failure();
     await success();
     await expect(status).toHaveText('Settled');
@@ -167,6 +175,7 @@ async function journey(browser, dir) {
     await control.reload();
     await context.clock.fastForward(121_000);
     await failure();
+    const beforeReload = await observeArm();
     await start();
     await hold();
     await app.reload();
@@ -174,6 +183,10 @@ async function journey(browser, dir) {
     await context.clock.fastForward(126_000);
     await expect(status).toHaveText('Invalid');
     await expect(app.getByText('No study is open.')).toBeVisible();
+    await enter(app.getByRole('link', { name: 'Go to Projects' }));
+    await enter(button(app, 'Open small example'));
+    await expect(app.getByRole('link', { name: 'Continue to Configuration' })).toBeVisible();
+    await beforeReload.evaluate(replay => replay());
     await start();
     await context.clock.fastForward(121_000);
     await expect(status).toHaveText('Invalid');

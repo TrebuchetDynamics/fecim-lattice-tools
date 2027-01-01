@@ -41,8 +41,11 @@
   };
   channel.onmessage = ({ data }) => {
     if (!id || id !== data.id) return;
-    if (data.type === 'arm' && data.armed) show('Armed', 125000);
-    if (data.type === 'held') show('Held', 125000);
+    if (data.type === 'arm' && state.textContent === 'Arming') {
+      if (data.challenge) channel.postMessage({ type: 'arm', id, echo: data.challenge });
+      else if (data.armed) show('Armed', 125000);
+    }
+    if (data.type === 'held' && state.textContent === 'Armed') show('Held', 125000);
     if (data.type === 'settled') show(data.invalid ? 'Invalid' : 'Settled');
   };
 </script>

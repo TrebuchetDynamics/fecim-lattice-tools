@@ -308,10 +308,11 @@ export AUTOWORK_PORT_BASE
 umask 077
 TMPDIR=$(mktemp -d /tmp/orca.XXXXXXXX) || exit 1
 export TMPDIR
-cd web
-npm ci && npm run build:hosted &&
-  node test/orca/hosted-late-comparison.mjs &&
-  node test/orca/hosted-late-comparison.mjs --serve
+git rev-parse HEAD
+cd web || exit 1
+timeout 300 npm ci && timeout 300 npm run build:hosted &&
+  timeout 300 node test/orca/hosted-late-comparison.mjs &&
+  timeout 1900 node test/orca/hosted-late-comparison.mjs --serve
 ```
 
 Stop on any error. Record `git rev-parse HEAD` and the printed fingerprints.
@@ -357,7 +358,10 @@ and exit that shell.
 
 **Automated setup evidence, not qualification.** On Ubuntu 24.04, the standalone
 command initially failed (exit 1: no Arm button on the candidate). With the
-fixture it passed (exit 0): Firefox 150.0.2 and Chromium 156.0.8078.149 each ran
+fixture it passed. A regression check replaying the spent Arm exchange after
+Study reload initially blocked the next keyboard Arm (exit 1: Invalid instead
+of Armed). Binding Arm to the current Study document fixed it. On the merged
+base `01b72ef9` with Playwright 1.60.0 (exit 0), Firefox 150.0.2 and Chromium 156.0.8078.149 each ran
 one candidate and one fixture journey, eight results each. Checks covered the
 unarmed and released error, zero selections, query and two-run success, one-shot
 and stale/duplicate controls, Configuration DOM focus and absent stale alert,
@@ -376,9 +380,9 @@ templates, excluding the random channel name. SHA-256 for this exercise:
 | Identity | Digest |
 | --- | --- |
 | Normal candidate UI | `61edd571b68f8564b8f72903463c865bc745b491d405f9e821097a5acd079967` |
-| Test UI (compiled define and temporary manifest) | `35ef0e88f66f768910e59e85e00509da2f2be30e29954c972575ded04a4b342c` |
-| Shared Go core | `d050f76a901799b0014c2f74625e5781ca220c5ff87832076842fe217e034278` |
-| Shared research WASM | `4b0765a869c58928987076edb2c7cf979f7d58cb27ded4901b4ba77b210bc0a1` |
+| Test UI (compiled define and temporary manifest) | `72e4089d44a026f82370e03daa53ab3715483db5a938bb63c2b29a63ed7c2214` |
+| Shared Go core | `620b8307653cf1763c40bbc4487ba227f0ce0f310d76c3564d88fcec8b403191` |
+| Shared research WASM | `34f851aa5e648de3924a5c2c4772606ca05f20430bd28584fae895aa213c69f0` |
 | Shared Worker | `887ddd17b87bd533363c96fcad1c1c033bf79cc097b1daba8c5b04698c36705b` |
 
 ## 2027-01-01 — local setup for tasks 4 and 11–13 (NOT RUN)
