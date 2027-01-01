@@ -272,3 +272,19 @@ A read-only source review compared each task with the current app. The tasks abo
 - Task 15: the command is `fecim-lattice-tools serve --root DIRECTORY`. The hosted notice is only in the research views. Server-only actions lead to the generic "Action failed" alert, not a named instruction panel.
 - Task 16: no cap manifest; limits are fixed in code. Over-cap errors give no limit value and no local-run instructions. Hosted progress gives no counts. No Worker ready or error fixtures.
 - Task 17: there is no results-bundle import. Hosted import takes study YAML and runs nothing. The local build has no import, so the two builds cannot be compared on this task.
+
+### 2027-01-01 — Task 2 local setup correction
+
+The December task 2 delay limitation above is superseded **only for the tagged
+local fixture**. Follow the [keyboard sequence and binding instructions](../../../workbench/server/testdata/orca/README.md#task-2-late-local-comparison).
+Run `success`, enter `release success`, then select exactly one stored run in
+Results. Enter `hold-next-comparison`, activate **Compare metrics**, and confirm
+`comparison: held` with `status`. Navigate to **Configuration** before entering
+`release-comparison`. Check that focus stays on the new heading, with no stale
+Results or rejection announcement or duplicate heading. Check Back and Forward,
+return to Results, confirm the single selection and repeat with a fresh arm.
+
+The listener contract checks delivery of the real 400; the separate Playwright
+focus/alert check delays a response privately, not for a human tester. Task 2
+criteria are unchanged. Hosted delay is not supplied. Actual Orca speech and
+focus remain **NOT RUN**.
