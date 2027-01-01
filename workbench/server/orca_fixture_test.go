@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"os"
@@ -20,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -123,9 +125,24 @@ func (g *orcaGate) evaluate(ctx context.Context, scenario string, d project.Desi
 	return experiment.Result{Status: experiment.StatusSuccess, Metrics: metrics}, nil
 }
 
+// Wrap only the validated assets; the server still checks each request and
+// translates a failed read into its normal 503 response.
+type orcaAssets struct {
+	fs.FS
+	failNextWorker atomic.Bool
+}
+
+func (a *orcaAssets) ReadFile(name string) ([]byte, error) {
+	if name == "engine/hysteresis-worker.mjs" && a.failNextWorker.Swap(false) {
+		return nil, errors.New("fixture: Worker script unavailable")
+	}
+	return fs.ReadFile(a.FS, name)
+}
+
 type orcaFixture struct {
 	t                    *testing.T
 	base, origin, assets string
+	servedAssets         *orcaAssets
 	generation           int
 	mu                   sync.RWMutex
 	s                    *Server
@@ -253,8 +270,10 @@ func (h *orcaFixture) initialize() {
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	gates := h.gates
 	// Assign once, before publishing the server or accepting any requests.
+	h.servedAssets = &orcaAssets{FS: s.assets}
+	s.assets = h.servedAssets
+	gates := h.gates
 	s.runBundle = func(ctx context.Context, r, c *os.Root, b project.Bundle, opts study.RunOptions) (study.RunOutcome, error) {
 		name := strings.TrimPrefix(b.Project.ModelVersion, "orca-fixture-v1-")
 		g := gates[name]
@@ -296,6 +315,7 @@ func (h *orcaFixture) settle() {
 		g.release()
 	}
 	h.s.Close()
+	h.servedAssets.failNextWorker.Store(false)
 	h.old = h.s
 }
 func (h *orcaFixture) close() {
@@ -317,6 +337,9 @@ func (h *orcaFixture) close() {
 		}
 	}
 }
+
+const orcaCommands = "commands: status | advance SCENARIO | release SCENARIO | fail-next-worker | reset | renew | shutdown"
+
 func (h *orcaFixture) command(line string) string {
 	fields := strings.Fields(line)
 	if len(fields) == 0 {
@@ -356,6 +379,12 @@ func (h *orcaFixture) command(line string) string {
 			}
 		}
 		return "ok"
+	case "fail-next-worker":
+		if len(fields) != 1 {
+			return "usage: fail-next-worker"
+		}
+		h.servedAssets.failNextWorker.Store(true)
+		return "next Worker script read will fail once"
 	case "reset":
 		h.settle()
 		h.writeIdentity()
@@ -365,7 +394,7 @@ func (h *orcaFixture) command(line string) string {
 		h.close()
 		return "settled and stopped"
 	default:
-		return "commands: status | advance SCENARIO | release SCENARIO | reset | renew | shutdown"
+		return orcaCommands
 	}
 }
 func (h *orcaFixture) checkpoint(t *testing.T, name string) int {
@@ -577,7 +606,7 @@ func TestOrcaFixtureServer(t *testing.T) {
 	defer h.close()
 	fmt.Println("SYNTHETIC only. Launch link is secret: do not record it.")
 	fmt.Println(h.command("renew"))
-	fmt.Println("commands: status | advance SCENARIO | release SCENARIO | reset | renew | shutdown")
+	fmt.Println(orcaCommands)
 	scanner := bufio.NewScanner(os.Stdin)
 	for scanner.Scan() {
 		fmt.Println(h.command(scanner.Text()))

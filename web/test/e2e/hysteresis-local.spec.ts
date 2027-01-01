@@ -53,7 +53,7 @@ test.afterAll(async () => {
   if (root) rmSync(root, { recursive: true, force: true });
 });
 
-test("real embedded local session, explicit file workflows, conflict, error and logout", async ({
+test("real embedded local session, Worker retry, explicit file workflows, conflict, error and logout", async ({
   page,
   browser,
 }) => {
@@ -62,6 +62,31 @@ test("real embedded local session, explicit file workflows, conflict, error and 
   await page.goto(launch);
   await expect(page.getByLabel("Material", { exact: true })).toBeEnabled();
   await expect(page).toHaveURL(`http://127.0.0.1:${port}/hysteresis`);
+
+  await page.getByRole("button", { name: "Advance batch" }).press("Enter");
+  const rows = page.locator("#core-table tbody tr");
+  await expect(rows.first()).toBeVisible();
+  await page.route(
+    "**/engine/hysteresis-worker.mjs",
+    (route) => route.fulfill({ status: 503 }),
+    { times: 1 },
+  );
+  await page
+    .getByRole("button", { name: "Discard and restart Worker" })
+    .press("Enter");
+  await expect(page.getByRole("alert")).toContainText("Worker HTTP 503");
+  await expect(
+    page
+      .locator('[role="alert"], [role="status"]')
+      .filter({ hasText: /saved|verified/i }),
+  ).toHaveCount(0);
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByRole("button", { name: "Retry Worker" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Material", { exact: true })).toBeEnabled();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(rows).toHaveCount(0);
+
   await page.getByText("Local files and exports", { exact: true }).click();
   await expect(page.getByLabel("Granted root")).toBeEnabled();
   expect(readdirSync(root).filter((name) => name !== "fecim-local")).toEqual(
@@ -151,7 +176,8 @@ test("real embedded local session, explicit file workflows, conflict, error and 
     "expired, used or rejected",
   );
   await second.close();
-  child.stdin!.write("renew\n");
+  // Normal serve must ignore the fixture command. The next launch still loads the Worker.
+  child.stdin!.write("fail-next-worker\nrenew\n");
   const signedInRenewal = await launchLink(launch);
   await page.goto(signedInRenewal);
   await expect(page).toHaveURL(`http://127.0.0.1:${port}/hysteresis`);
