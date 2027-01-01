@@ -6,7 +6,7 @@ This document lists required prerequisites and optional dependencies for specifi
 
 ## Prerequisites
 
-- **Go 1.26.10+** (patched minimum; CI reads `go.mod`) — https://go.dev/dl/
+- **Go 1.26.12+** (patched minimum; CI reads `go.mod`) — https://go.dev/dl/
 - **Git** — For cloning the repository
 
 The Fyne desktop app requires **CGO enabled**, a C compiler, and the platform's graphics development dependencies listed below. A non-CGO build supports headless subcommands, not desktop startup: [`fyne_nocgo.go:16–20`](../../cmd/fecim-lattice-tools/fyne_nocgo.go) returns an explicit error when a desktop workspace is requested. The desktop implementation is selected by the `cgo` build constraint in [`fyne_app.go:1–18`](../../cmd/fecim-lattice-tools/fyne_app.go).
