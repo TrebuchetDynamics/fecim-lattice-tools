@@ -41,11 +41,16 @@ Record:
 
 Build both profiles from the repository root with `make build-browser`. This needs Node 24.19.0 and npm 11.17.0.
 
-Local build:
+Local build (steps 1–12 and 14):
 
 1. `mkdir -p ~/fecim-orca-root`
 2. `./fecim-lattice-tools serve --root ~/fecim-orca-root`
 3. Open the printed launch link in Firefox within 60 seconds. Type `renew` in the terminal to get a new link.
+
+Local build (step 15 only):
+
+1. Stop normal `serve` after step 14. It has no fault command. From the same checkout, in a separate terminal, follow [Build and bind the candidate](../../../workbench/server/testdata/orca/README.md#build-and-bind-the-candidate) and [Interactive launch](../../../workbench/server/testdata/orca/README.md#interactive-launch). Use the tagged test binary with a private temporary directory, assigned port and empty disposable root.
+2. Open its single-use launch link in Firefox and go to Hysteresis. Do not record the link. Keep this fixture running through retry; no study project is needed.
 
 Hosted build:
 
@@ -56,7 +61,7 @@ Hosted build:
 
 - Round 1, local build: steps 1, 2, 5 and 6. These steps check navigation, control labels and units, and table reading. A table failure here affects every module, so stop and report it.
 - Round 2, local build: steps 3, 4 and 7 to 12.
-- Round 3: step 14 in the local build. Then all steps in the hosted build, including steps 13 and 15.
+- Round 3: step 14 with normal local `serve`, then step 15 with the local test fixture. Type `shutdown` in the fixture terminal after recording the result. Then run steps 1–13 and 15 in the hosted build.
 
 ## Steps
 
@@ -80,12 +85,12 @@ Hosted build:
 12. Check that values that are unavailable, reference-only or not validated are spoken as such. They must not be read as zero or as "experimentally validated".
 13. Hosted build only: every file or save action must explain that it needs the local app. Nothing may upload or download.
 14. Local build only: open "Local files and exports" and select the granted folder. Save and load a preset and a calibration. Export the loop and the diagnostic files. Read the confirmation, conflict and error messages.
-15. Hosted build only: make the Worker fail and recover.
+15. Both builds: make the Worker fail and recover in the same tab without reloading.
     1. Run a sine wave so that the table has results.
-    2. In the terminal that runs the preview server, press Control+C to stop it. Keep the page open.
-    3. Press "Discard and restart Worker". The Worker must load its files again, and it cannot, because the server is stopped.
-    4. Expected result: an alert says that the Worker failed. Nothing says that results were saved or verified by a server. The page does not freeze.
-    5. Start the preview server again with the same command. Press "Retry Worker".
+    2. Local: pause, switch to the fixture terminal with Alt+Tab, type `fail-next-worker` and press Enter. After `next Worker script read will fail once`, switch back to Firefox. Do not stop, reset or renew the session. Hosted: in the terminal that runs the preview server, press Control+C to stop it. Keep the page open.
+    3. Tab to "Discard and restart Worker" and press Enter. The Worker must load its files again. The local fixture fails the next Worker script read only; the hosted preview server is stopped.
+    4. Expected result: an alert says that the Worker failed (local: `Worker HTTP 503`). Nothing says that results were saved or verified by a server. The page does not freeze. Record the exact speech and where focus went.
+    5. Hosted only: start the preview server again with the same command. In both builds, from "Discard and restart Worker", press Shift+Tab to reach "Retry Worker" and press Enter.
     6. Expected result: the Material control works again, and the earlier results are gone because they were not saved.
 
 The expected results in steps 4 and 15 come from the model and the Worker code. Nobody has observed them yet. If what you hear is different, record the exact words.
