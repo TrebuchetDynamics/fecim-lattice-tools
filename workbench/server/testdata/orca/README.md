@@ -1,16 +1,17 @@
-# Controlled local study fixtures (test-only)
+# Controlled local Orca fixtures (test-only)
 
 These **invented synthetic values are not physics validation, device measurements,
-or a human Orca PASS**. This fixture supplies only local manual tasks 7–9 from the
-[Orca acceptance script](../../../../docs/internals/testing/browser-workbench-orca-acceptance.md).
-It does not supply presentation/edit/conflict/restart/multipage/hosted-Worker/import
+or a human Orca PASS**. This fixture supplies local manual tasks 7–9 from the
+[Orca acceptance script](../../../../docs/internals/testing/browser-workbench-orca-acceptance.md)
+and the local Worker failure for [HYS-1 step 15](../../../../docs/internals/testing/react-hysteresis-orca.md#steps).
+It does not supply presentation/edit/conflict/study-restart/multipage/hosted-Worker/import
 fixtures. Unprovided setups and actual Firefox/Linux/Orca, HYS and installed-tool
 acceptance remain **NOT RUN**. No production endpoint, flag, schema or default
 science changes. All three Go files are excluded unless `orca_fixture` is set.
 
 ## Build and bind the candidate
 
-Run in this checkout, from the repository root. Use Go **1.26.10**, Node
+Run in this checkout, from the repository root. Use Go **1.26.12** (match `go.mod`), Node
 **24.19.0**, npm **11.17.0**, and the existing lock file; see
 [web setup](../../../../web/README.md). No browser engine, FFmpeg, EDA tool,
 model, dataset, PDK or container acquisition is needed for these finite HTTP tests.
@@ -62,7 +63,7 @@ env CGO_ENABLED=1 go test ./workbench/study ./workbench/server -count=1
 go list -f '{{.GoFiles}}' ./workbench/study
 go list -f '{{.TestGoFiles}}' ./workbench/server
 # A narrow repeat of actual-assets start/stop and all terminal controls:
-env CGO_ENABLED=1 go test -tags=orca_fixture ./workbench/server -run '^TestOrcaFixtureContract/real-assets-controls$' -count=1
+env CGO_ENABLED=1 go test -tags=orca_fixture ./workbench/server -run '^TestOrcaFixtureContract/(real-assets-controls|worker-failure)$' -count=1
 git diff --check
 ```
 
@@ -87,8 +88,8 @@ env CGO_ENABLED=1 go test -c -tags=orca_fixture -o "$TMPDIR/orca-fixture.test" .
 The root must be absolute, existing, empty and disposable. The harness generates
 six scenario projects under `generation-1/granted/` and a separate
 `outside-ungranted/` directory which is **not** in the grant. Open the printed
-single-use launch link in Firefox; navigate to Projects and open the named
-synthetic scenario from the granted root. Run with **one worker** (the harness
+single-use launch link in Firefox. For HYS-1, go directly to [the Worker check](#hys-1-step-15-local-worker) instead of opening a project.
+For study tasks, navigate to Projects and open the named synthetic scenario from the granted root. Run with **one worker** (the harness
 also forces one) using the normal UI. No terminal command starts/cancels a job
 on behalf of the human browser task. Never capture the launch link/token in
 speech transcripts, logs, screenshots or committed evidence.
@@ -101,6 +102,7 @@ advance success
 release success
 advance cancel-resume
 release cancel-resume
+fail-next-worker
 renew
 reset
 shutdown
@@ -118,6 +120,18 @@ Sign in again with `renew`. Old project bytes and generation identity records ar
 retained, not overwritten. `shutdown` and stdin EOF perform the same settled
 cleanup; neither deletes evidence. Inspect evidence before removing **only your
 own** disposable root and test binary.
+
+## HYS-1 step 15: local Worker
+
+1. In Firefox, open Hysteresis and wait for Material to work. Run a sine wave until the table has results, then pause.
+2. Switch to the fixture terminal with Alt+Tab. Type `fail-next-worker` and press Enter. Expect `next Worker script read will fail once`.
+3. Switch back to the same tab. Tab to **Discard and restart Worker** and press Enter. Listen for the `Worker HTTP 503` alert. Nothing should say results were saved or server-verified.
+4. From **Discard and restart Worker**, press Shift+Tab to reach **Retry Worker** and press Enter. Material should work again and the old rows should be gone. Do not reload, renew, reset or stop the server between failure and retry.
+
+The fault is off by default. Only the tagged fixture terminal can arm it, not
+normal `serve` or an HTTP request. The next read of `engine/hysteresis-worker.mjs`
+fails once; the manifest and files on disk are unchanged. Reset or shutdown clears
+an unused fault. Record actual speech and focus separately for issue 29.
 
 ## Scenarios and independently fixed expectations
 
