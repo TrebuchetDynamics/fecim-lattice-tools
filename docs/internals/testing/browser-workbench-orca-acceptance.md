@@ -250,12 +250,13 @@ Use the [standalone check](../../../web/test/orca/hosted-cancel.mjs) for a contr
   cd web
   timeout 150 npm ci
   timeout 180 npm run build:hosted
+  unset PLAYWRIGHT_CHROMIUM_EXECUTABLE
   timeout 180 node test/orca/hosted-cancel.mjs
   timeout 600 node test/orca/hosted-cancel.mjs --serve
 )
 ```
 
-The first invocation checks both browsers and stops both previews. `--serve` prepares a new copy and starts only its strict-port Vite preview. Record the candidate and both identities from the terminal. Wait for `TEST ONLY — Orca task 16` and open **that** `http://127.0.0.1:PORT/projects` in a fresh private Firefox window with Orca. The printed Research build must start with `orca-task16-test-` and the served SHA-256 must match its test digest, not the normal one. The page looks the same; there is no in-app test badge. Do not use an existing tab, another server, developer tools or personal data.
+Use the locked Playwright Chromium **headless shell** for the automated check. The block clears any Chromium override in its subshell: full Chrome can report a `/favicon.ico` 404 and fail the console check. The first invocation checks both browsers and stops both previews. `--serve` prepares a new copy and starts only its strict-port Vite preview. Record the candidate and both identities from the terminal. Wait for `TEST ONLY — Orca task 16` and open **that** `http://127.0.0.1:PORT/projects` in a fresh private Firefox window with Orca. The printed Research build must start with `orca-task16-test-` and the served SHA-256 must match its test digest, not the normal one. The page looks the same; there is no in-app test badge. Do not use an existing tab, another server, developer tools or personal data.
 
 1. Use Tab/Shift+Tab and Enter. Activate **Open small example**. Wait for **Current project**, then Shift+Tab to **Experiment** in Study steps and activate it. Read the refresh warning. Activate **Run study** once.
 2. Use Orca browse commands to read the Experiment list: State `running`, Planned 8, Completed 1, Reused 0, Failed 0, Cancelled 0, Results state `unavailable`. Read it again after a few seconds. **Cancel experiment** stays enabled. Navigate to **Documentation**, read from the document, press Alt+Left (Back), and confirm the same counts and control. Record progress announcements separately from what you had to read yourself.

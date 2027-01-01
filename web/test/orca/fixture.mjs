@@ -83,6 +83,19 @@ function snapshot() {
       files.set(name, regular(join(dist, name)));
     }
   }
+  // A plausible file name alone doesn't make a leftover file public. Follow
+  // Vite's chunk references from index.html and use the generated docs index.
+  const publicFiles = new Set(["index.html", "_redirects", "docs-manifest.json"]);
+  for (const { id } of JSON.parse(files.get("docs-manifest.json")).source_index)
+    publicFiles.add(`docs-content/${id}.json`);
+  for (const name of publicFiles) {
+    assert(files.has(name), `Missing hosted path: ${name}`);
+    if (name !== "index.html" && !name.endsWith(".js")) continue;
+    const refs = /["'`](?:\/?assets\/|\.\/)([\w-]+-[\w-]{8}\.(?:js|css))["'`]/g;
+    for (const [, file] of files.get(name).toString().matchAll(refs)) publicFiles.add(`assets/${file}`);
+  }
+  for (const name of files.keys())
+    if (!name.startsWith("engine/")) assert(publicFiles.has(name), `Unexpected hosted path: ${name}`);
   return files;
 }
 

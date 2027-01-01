@@ -50,6 +50,14 @@ async function journey(browser, checkpoint) {
     await expect(button("Run study")).toBeDisabled();
     console.log("running 1/8, Cancel enabled");
   };
+  const checkStorage = async () => {
+    assert.deepEqual(await context.storageState({ indexedDB: true }), { cookies: [], origins: [] });
+    // Playwright's storageState omits sessionStorage and Cache Storage.
+    assert.deepEqual(
+      await page.evaluate(async () => ({ session: Object.keys(sessionStorage), caches: await caches.keys() })),
+      { session: [], caches: [] },
+    );
+  };
   const run = async () => {
     await button("Run study").press("Enter");
     if (checkpoint) {
@@ -74,7 +82,7 @@ async function journey(browser, checkpoint) {
     await link("View study results").press("Enter");
     await expect(page.locator("#runs tbody tr")).toHaveCount(checkpoint ? 1 : 8);
     console.log("retained rows:", await page.locator("#runs tbody tr").count());
-    assert.deepEqual(await context.storageState({ indexedDB: true }), { cookies: [], origins: [] });
+    await checkStorage();
   };
   await page.goto(origin + "/projects");
   await open();
@@ -89,6 +97,7 @@ async function journey(browser, checkpoint) {
   await page.reload();
   await expect(page.getByText("No study is open.", { exact: true })).toBeVisible();
   await expect(page.locator("#runs")).toHaveCount(0);
+  await checkStorage();
   assert.deepEqual(errors, []);
   console.log("reload empty; only same-origin static reads; no downloads or stored data observed");
   await context.close();
