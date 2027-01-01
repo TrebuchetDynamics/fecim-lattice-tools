@@ -22,6 +22,7 @@ type ciWorkflow struct {
 }
 
 type ciJob struct {
+	TimeoutMinutes  int       `yaml:"timeout-minutes"`
 	If              yaml.Node `yaml:"if"`
 	ContinueOnError yaml.Node `yaml:"continue-on-error"`
 	Steps           []ciStep  `yaml:"steps"`
@@ -86,6 +87,17 @@ func TestFyneLaunchersUseOneCanonicalImplementation(t *testing.T) {
 	}
 }
 
+func TestCIJobTimeout(t *testing.T) {
+	workflow := readFile(t, filepath.Join(repoRoot(t), ".github", "workflows", "ci.yml"))
+	var parsed ciWorkflow
+	if err := yaml.Unmarshal([]byte(workflow), &parsed); err != nil {
+		t.Fatal(err)
+	}
+	if got := parsed.Jobs["ci"].TimeoutMinutes; got != 75 {
+		t.Fatalf("jobs.ci.timeout-minutes = %d, want 75", got)
+	}
+}
+
 func TestCIRequiresRealExternalVerilogValidation(t *testing.T) {
 	workflow := readFile(t, filepath.Join(repoRoot(t), ".github", "workflows", "ci.yml"))
 	if err := validateExternalValidationWorkflow(workflow); err != nil {
@@ -147,8 +159,8 @@ func TestExternalValidationWorkflowRejectsNonGatingMutations(t *testing.T) {
 			name: "moved version step",
 			mutate: func(t *testing.T, workflow string) string {
 				workflow = replaceOnce(t, workflow, "      - name: Record Icarus Verilog version\n        run: iverilog -V\n\n", "")
-				ciStart := "  ci:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 60\n\n    steps:\n      - name: Checkout"
-				ciWithVersion := "  ci:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 60\n\n    steps:\n      - name: Record Icarus Verilog version\n        run: iverilog -V\n\n      - name: Checkout"
+				ciStart := "  ci:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 75\n\n    steps:\n      - name: Checkout"
+				ciWithVersion := "  ci:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 75\n\n    steps:\n      - name: Record Icarus Verilog version\n        run: iverilog -V\n\n      - name: Checkout"
 				return replaceOnce(t, workflow, ciStart, ciWithVersion)
 			},
 		},
