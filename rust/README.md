@@ -29,16 +29,17 @@ sha256sum "$ref"
 timeout 120 go test -count=1 ./validation/rusthzo/...
 cd rust
 export CARGO_TARGET_DIR="$PWD/target" CARGO_HOME="$PWD/target/cargo-home"
-rustc -Vv
-cargo fmt --all -- --check
-cargo test --workspace --locked
-cargo test --release --workspace --locked
-cargo build --lib --release --locked --target wasm32-unknown-unknown
-cargo run --locked --release -q -p fecim-hzo --bin hzo-loop | cmp - "../$ref"
+timeout 60 rustc -Vv
+timeout 60 cargo fmt --all -- --check
+timeout 120 cargo test --workspace --locked
+timeout 120 cargo test --release --workspace --locked
+timeout 120 cargo build --lib --release --locked --target wasm32-unknown-unknown
+timeout 120 cargo run --locked --release -q -p fecim-hzo --bin hzo-loop | cmp - "../$ref"
 ```
 
-`cmp` is silent on success. On differences, run `cargo test --locked --test
-reference binary_matches_go` for the first zero-based sample, channel, hex
+`cmp` is silent on success. On differences, run
+`timeout 120 cargo test --locked --test reference binary_matches_go`
+for the first zero-based sample, channel, hex
 values and total differing channels. Check the Go export and the port's
 operation order; do not regenerate the fixture, round output or accept an RMS
 pass instead. The separate [Go golden](../module1-hysteresis/pkg/ferroelectric/golden_regression_test.go)
