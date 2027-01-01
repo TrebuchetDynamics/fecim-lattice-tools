@@ -231,20 +231,20 @@ The preview uses Vite `local-app` in a fresh private directory, overriding only 
 
 #### Automated observations only — 2027-01-01
 
-Candidate source `974f927934daa6f849fd6c6937cb206c8aa88a7a` (test and procedure additions only). SHA-256 identities:
+Candidate source `57c2af1dd76d00a85524ad598d69e1cbcaefbdc8` (after syncing main). The core fingerprint includes tracked Go tests, so even a test-only base update can change it. SHA-256 identities:
 
 ```text
-binary          1c7ff0be2ab0557003034769740cabb2b054daf390b698c0ddab296b68f99668
+binary          d33c905abc8151571792bc476cc66ab9a8ef79010ef3be0613122d90da06a59d
 UI              61edd571b68f8564b8f72903463c865bc745b491d405f9e821097a5acd079967
 synthetic UI    c03f775dcdb56b5e28499f820be8c4eaef5fb1f309ca825b09744cd68821389f
-core            56af379db123913bbee0f1cec9d29f11956c1014d3d4e6422e653226f22e52d5
-local manifest  46cfea299a830c868c16bffb35ee2c21c2d29ddf5d4f4df83f2aebcb53dbed51
-engine manifest 3c8e01fe4ca6e683315f9c10c38f1804bce967e7ba7c91431237817bb96946ad
-normal assets   b4fe659937d841462f74d7009b108c680db9dafcf997507a763e9417ce7c4c2d
+core            d050f76a901799b0014c2f74625e5781ca220c5ff87832076842fe217e034278
+local manifest  651278136656b6bb44935da28d708a2dcd263bb82f7a1750722eb34e92defc1c
+engine manifest 370fa91dce881f19c1a0618c72e433c249a9991546a68a133aedf9ec9447a801
+normal assets   4a7e479fe9ca7fae20d46b7cc2339ec2618b52e6d5544a0d960bae1609ff46d6
 ```
 
-- RED with the Node check above: keeping the process alive failed the required 401; previewing matching assets reached authenticated roots 200 but failed the mismatch assertion.
-- GREEN: Firefox 150.0.2 and Chromium 156.0.8078.149 each observed the same old execution GET return 401 then 404 without another start. Eight unique stored IDs matched after reopen (SHA-256 of sorted IDs, one LF after each: `907d2261e98199e5e221609c2d5b6768f03d7fc3febccbef9c3cd448bcb71068`), integrity verification succeeded and the rerun reused eight. Both saw static HTML, then authenticated roots 200 with the expected UI/core, the mismatch alert and working Projects after reload. No project writes in this case. Binary and normal asset trees (`dist-local`, `.fecim`, embedding stage) unchanged. All four targeted native tests passed.
+- RED on `974f927934daa6f849fd6c6937cb206c8aa88a7a` with the Node check above (exit 1 each): keeping the process alive failed the required 401; previewing matching assets reached authenticated roots 200 but failed the mismatch assertion. After setup, both cases passed in both engines. Separate checks on that revision passed (exit 0): four targeted native tests above, web typecheck, 18 Node tests, 12 local shared desktop workbench tests and `env CGO_ENABLED=1 xvfb-run -a go test ./... -timeout=10m`.
+- GREEN on the synced candidate in a clean checkout (install, local build, native build and opt-in check above each exited 0): Firefox 150.0.2 and Chromium 156.0.8078.149 each observed the same old execution GET return 401 then 404 without another start. Eight unique stored IDs matched after reopen (SHA-256 of sorted IDs, one LF after each: `907d2261e98199e5e221609c2d5b6768f03d7fc3febccbef9c3cd448bcb71068`), integrity verification succeeded and the rerun reused eight. Both saw static HTML, then authenticated roots 200 with the expected UI/core, the mismatch alert and working Projects after reload. No project writes in this case. Binary and normal asset trees (`dist-local`, `.fecim`, embedding stage) unchanged.
 - DOM observations in both engines: Reconnect retained focus at 401 but not at 404. Despite the unknown State and recovery status, **the old success remained in Experiment and in the global live region**. Do not infer a new success or that anything was spoken. Record actual speech, focus and missing or contradictory feedback separately against the original criteria; this is not accessibility sign-off.
 
 ## 11. Sort, filter and page the primary run table
