@@ -71,7 +71,7 @@ Treat unmatched studies as context, not validation targets or a material ranking
 | MNIST accuracy (CIM) | ~60% (8-bit) | 96.64% (28nm FeFET) | Large gap | Expected — our model includes all non-idealities |
 | Energy per MAC | ~1 pJ (estimated) | <1 fJ (28nm FeFET) | 1000x | Update energy model with measured data |
 | Endurance | 10^10 (default) | >10^12 (Science Adv.) | Within range | Literature preset covers this |
-| 2Pr | 24.5 µC/cm² (historical HZO entry); `in2se3` sets **Pr**, not 2Pr, to 4 µC/cm² | 49.5 µC/cm² (MoS₂/HZO hybrid, not α-In₂Se₃) | Different stacks; no matched loop | [L09](#l09-comparison): obtain both polarization branches for the existing preset, not another preset |
+| Remanent polarization | **Pr**: [`default_hzo`](../../../../config/materials.yaml#L145) 24.5 µC/cm²; [`in2se3`](../../../../config/materials.yaml#L710) 4 µC/cm² | **2Pr**: 49.5 µC/cm² (MoS₂/HZO hybrid, not α-In₂Se₃) | Different quantities and stacks; no matched loop | [L09](#l09-comparison): obtain both polarization branches for the existing preset, not another preset |
 
 ## Known Limits
 
