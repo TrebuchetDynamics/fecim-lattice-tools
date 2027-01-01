@@ -11,7 +11,7 @@ Go monorepo for ferroelectric compute-in-memory (FeCIM) simulation and visualiza
 | File | Description |
 |------|-------------|
 | `CLAUDE.md` | AI agent instructions, project conventions, and accuracy policy |
-| `go.mod` | Go 1.26.10+ module definition with Fyne, charmbracelet, Vulkan, GLFW |
+| `go.mod` | Go 1.26.12+ module definition with Fyne, charmbracelet, Vulkan, GLFW |
 | `go.sum` | Dependency hash verification |
 | `launch.sh` | Build and run script |
 | `README.md` | Project overview, features, physics models, and quick start |
@@ -72,7 +72,7 @@ go run ./cmd/fecim-lattice-tools
 ./launch.sh
 ```
 
-**Optional browser candidate:** `make build-browser`, then `./fecim-lattice-tools serve --root DIRECTORY` for an existing grant directory. Build with exact Go 1.26.10, Node 24.19.0 and npm 11.17.0. Node is build-only. `CGO_ENABLED=0` supports CLI/serve, not desktop startup; plain Go builds have no embedded browser assets. See `web/README.md` for generated contracts, module conventions and both-profile checks. The default remains legacy Fyne.
+**Optional browser candidate:** `make build-browser`, then `./fecim-lattice-tools serve --root DIRECTORY` for an existing grant directory. Build with exact Go 1.26.12, Node 24.19.0 and npm 11.17.0. Node is build-only. `CGO_ENABLED=0` supports CLI/serve, not desktop startup; plain Go builds have no embedded browser assets. See `web/README.md` for generated contracts, module conventions and both-profile checks. The default remains legacy Fyne.
 
 **Test:**
 ```bash
@@ -145,7 +145,7 @@ threshold interaction with guard-band logic.
 ## Dependencies
 
 ### Go Version
-- **Go 1.26.10+** (browser asset/native builds require the exact go.mod toolchain)
+- **Go 1.26.12+** (browser asset/native builds require the exact go.mod toolchain)
 
 ### External (Direct)
 - **fyne.io/fyne/v2** v2.7.2 — Current legacy desktop GUI framework (deprecated)
