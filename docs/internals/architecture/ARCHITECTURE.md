@@ -2,7 +2,26 @@
 
 A comprehensive reference to the design, structure, and patterns of the FeCIM Lattice Tools project.
 
-> **UI direction update (2026-10-25):** React web is the primary UI target and Fyne is deprecated in this project. The Fyne diagrams, entry points and threading rules below describe the existing compatibility implementation, not the future product direction. Retain the Go core and CLI; do not claim a shipped React client or delete legacy commands before replacement qualification. See the [accepted React-primary policy](../superpowers/specs/2026-10-25-accessible-browser-workbench-design.md#react-primary-deprecation-policy).
+## Current product, first experiment and target
+
+**Current product.** The Go CLI and default Fyne desktop still operate as before. The Fyne diagrams and threading rules below describe the current compatibility implementation. The optional React candidate uses Go/WASM Workers, with a separate authenticated local profile for on-disk projects, large runs, MNIST inference and EDA generation. Hosted runs bounded, in-memory studies and module features; MNIST and EDA are read-only help/imports there, and hosted downloads and scientific persistence are unavailable. The candidate is not a qualified release: real Orca + Firefox/Linux acceptance in both profiles and real installed EDA tool qualification are **NOT RUN**. See [ADR 0005](../adr/0005-unified-react-hosted-and-local.md#decision) for the current browser contracts and the [README quick start](../../../README.md#run-your-first-study) for launch instructions.
+
+**First experiment.** Freeze one Go HZO Preisach loop, port the fixed case to native Rust and the same core compiled to WASM, then compare it with Go via an opt-in view in both React profiles. The [HZO migration coordination issue](https://github.com/TrebuchetDynamics/fecim-lattice-tools/issues/69) tracks this work. Even exact agreement for this loop cannot qualify a replacement.
+
+**Owner-approved target, not current launch topology.** Grow a browser-first ferroelectric materials-to-accelerator workbench. One React/TypeScript application shares views and accessibility semantics across two independent profiles. Native and Worker builds use the same Rust scientific source, not a shared process or network service:
+
+```text
+Hosted static profile                  Authenticated local profile
+React/TypeScript                        React/TypeScript
+    │                                       │ same-origin, loopback only
+    ▼                                       ▼
+Dedicated Worker (Rust/WASM)           Local service/API (native Rust core)
+Bounded, in-memory science             Granted roots, large jobs, installed EDA
+
+Native CLI ──────────────────────────► Native Rust core
+```
+
+The local profile can also use a Worker for browser-only workflows. The hosted profile never contacts the local API, probes for it or falls back to cloud computation. Go remains authoritative until each replacement qualifies; Fyne retirement is a separate decision. The scoped changes to ADR 0005 are recorded in [ADR 0006: Rust scientific core](../adr/0006-rust-scientific-core.md), [ADR 0007: browser-first delivery](../adr/0007-browser-first-delivery.md) and [ADR 0008: scientific evidence](../adr/0008-scientific-evidence.md).
 
 ## Table of Contents
 
@@ -485,7 +504,7 @@ func (a *Array) ComputeMVM(input []float64) []float64 {
 
 The canonical UI shell uses `Fyne` and UI-neutral viewmodels:
 
-- **Fyne desktop default**: `CGO_ENABLED=0 go build ./cmd/fecim-lattice-tools`
+- **Fyne desktop default**: the [Go build below](#build) requires CGO and native desktop libraries for desktop startup
 - **Viewmodel-driven**: shell reads `shared/viewmodel` snapshots and dispatches actions
 - **Thin rendering layer**: physics, validation, and export packages remain UI-neutral
 
