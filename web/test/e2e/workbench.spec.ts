@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { createOrcaConfig } from "../orca-config.mjs";
 import { useResearchServer } from "./research-server";
 
 const local = process.env.FECIM_WEB_PROFILE === "local";
@@ -222,6 +223,140 @@ test("native stale field save retains edits and explicitly reviews current disk 
   expect(readFileSync(file,"utf8")).toContain("rows: 16");
 });
 
+
+if (local) test("Orca 5–6: preserve YAML and review each external revision before saving", async ({ page }, info) => {
+  const fixture = createOrcaConfig(server.root);
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const name = page.getByLabel("Study name", { exact: true });
+  const hypothesis = page.getByLabel("Hypothesis", { exact: true });
+  const alert = page.getByRole("alert");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const save = "Save project.yaml", reapply = "Reapply reviewed edits", discard = "Reload and discard my edits";
+  const draft = "Orca draft", original = "Orca original";
+  let endpoint: string;
+
+  async function open(study: string) {
+    await page.getByRole("link", { name: "Projects", exact: true }).first().press("Enter");
+    if (await button("Close project").count()) {
+      await button("Close project").press("Enter");
+      await expect(button("Close project")).toHaveCount(0);
+    }
+    await page.getByLabel("Relative project path", { exact: true }).fill(study);
+    await expect(button("Open project")).toBeEnabled();
+    const opened = page.waitForResponse(r => r.url().endsWith("/api/v1/projects/open") && r.request().method() === "POST");
+    await button("Open project").press("Enter");
+    const response = await opened;
+    expect(response.status()).toBe(200);
+    const config = await response.json();
+    expect(config.revision).toMatch(/^"cfg-v1-[0-9a-f]{64}"$/);
+    expect(await response.headerValue("etag")).toBe(config.revision);
+    expect(config.model_version).toBe("fecim-system-v1");
+    expect(config.fields).not.toContainEqual(expect.objectContaining({ path: "/model_version" }));
+    endpoint = `/api/v1/projects/${config.id}/configuration`;
+    await page.getByRole("link", { name: "Continue to Configuration", exact: true }).press("Enter");
+    await expect(name).toHaveValue(original);
+    return config.revision as string;
+  }
+
+  async function put(action: string, revision: string, status: 200 | 412, value?: string) {
+    const pending = page.waitForResponse(r => r.url().endsWith(endpoint) && r.request().method() === "PUT");
+    await expect(button(action)).toBeEnabled();
+    await button(action).press("Enter");
+    const response = await pending;
+    const request = response.request();
+    expect(await request.headerValue("if-match")).toBe(revision);
+    expect(request.postDataJSON()).toEqual({
+      document: "project.yaml", changes: value === undefined ? [] : [{ path: "/name", value }],
+    });
+    expect(response.status()).toBe(status);
+    const body = await response.json();
+    expect(body.revision).toMatch(/^"cfg-v1-[0-9a-f]{64}"$/);
+    if (status === 200) {
+      expect(await response.headerValue("etag")).toBe(body.revision);
+      await expect(button(save)).toBeEnabled();
+      await expect(page.getByTestId("research-status")).toHaveText("Saved project.yaml");
+      await expect(alert).toHaveCount(0);
+    } else {
+      expect(body.revision).not.toBe(revision);
+      await expect(alert.getByRole("heading")).toHaveText("Configuration conflict");
+      await expect(name).toHaveValue(value ?? original);
+    }
+    return body;
+  }
+
+  async function reload(action: string, revision: string, expected: string) {
+    const pending = page.waitForResponse(r => r.url().endsWith(endpoint) && r.request().method() === "GET");
+    await button(action).press("Enter");
+    const response = await pending;
+    expect(response.status()).toBe(200);
+    expect(await response.headerValue("etag")).toBe(revision);
+    expect((await response.json()).fields).toContainEqual(expect.objectContaining({ path: "/name", value: expected }));
+    await expect(alert).toHaveCount(0);
+    await expect(name).toHaveValue(expected);
+  }
+
+  await enter(page);
+  const baseline = await open("orca-save");
+  expect((await put(save, baseline, 200)).revision).toBe(baseline);
+  expect(fixture.run("check-original")).toBe(fixture.baseline);
+  await name.fill("Temporary");
+  await name.fill(original);
+  expect((await put(save, baseline, 200, original)).revision).toBe(baseline);
+  expect(fixture.run("check-original")).toBe(fixture.baseline);
+  await name.fill("Orca changed");
+  const changed = await put(save, baseline, 200, "Orca changed");
+  expect(changed.revision).not.toBe(baseline);
+  await reload("Reload configuration and discard edits", changed.revision, "Orca changed");
+  fixture.run("check-saved");
+  await page.screenshot({ path: info.outputPath("orca-saved.png"), fullPage: true });
+
+  let reviewed = await open("orca-stale");
+  await name.fill(draft);
+  for (const [edit, action, disk] of [["first", save, "Disk one"], ["second", reapply, "Disk two"]]) {
+    const before = fixture.run(edit);
+    const conflict = await put(action, reviewed, 412, draft);
+    expect(conflict.fields).toEqual([expect.objectContaining({
+      path: "/name", yours: draft, on_disk: disk, on_disk_available: true,
+    })]);
+    await expect(alert.getByRole("link", { name: "Study name" })).toBeVisible();
+    await expect(alert).toContainText(draft);
+    await expect(alert).toContainText(disk);
+    expect(fixture.run(`check-${edit}`)).toBe(before);
+    reviewed = conflict.revision;
+  }
+  await page.screenshot({ path: info.outputPath("orca-second-conflict.png"), fullPage: true });
+  const applied = await put(reapply, reviewed, 200, draft);
+  expect(applied.revision).not.toBe(reviewed);
+  await expect(name).toHaveValue(draft);
+  await expect(hypothesis).toHaveValue("External two");
+  fixture.run("check-reapplied");
+
+  const untouched = await open("orca-noop");
+  const noop = fixture.run("noop");
+  const stale = await put(save, untouched, 412);
+  expect(stale.fields ?? []).toEqual([]);
+  expect(fixture.run("check-noop")).toBe(noop);
+  await reload(discard, stale.revision, "Disk one");
+  await expect(hypothesis).toHaveValue("External one");
+
+  const valid = await open("orca-missing");
+  await name.fill(draft);
+  const omitted = fixture.run("omit");
+  const missing = await put(save, valid, 412, draft);
+  expect(missing.fields).toEqual([expect.objectContaining({
+    path: "/name", yours: draft, on_disk_available: false,
+    on_disk_presentation: expect.objectContaining({ Availability: "unavailable", Speakable: "On-disk field is unavailable" }),
+  })]);
+  expect(fixture.run("check-omitted")).toBe(omitted);
+  await expect(alert).toContainText(draft);
+  // Capture the current presentation gap separately from the API's unavailable evidence.
+  await page.screenshot({ path: info.outputPath("orca-missing.png"), fullPage: true });
+  expect(fixture.run("restore")).toBe(fixture.baseline);
+  await reload(discard, valid, original);
+  expect(fixture.run("check-restored")).toBe(fixture.baseline);
+  expect(errors).toEqual([]);
+});
 
 test("late Go rejection cannot steal focus from a newer research view", async ({page}) => {
   test.skip(!local,"native response delay");

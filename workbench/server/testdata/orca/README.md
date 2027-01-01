@@ -1,10 +1,12 @@
 # Controlled local Orca fixtures (test-only)
 
 These **invented synthetic values are not physics validation, device measurements,
-or a human Orca PASS**. This fixture supplies the local delay for task 2 and local manual tasks 7–9 from the
+or a human Orca PASS**. For local YAML saves and stale edits, use the separate
+[Configuration setup for tasks 5–6](#local-configuration-for-tasks-5-and-6) below.
+The tagged Go fixture supplies the local delay for task 2 and local manual tasks 7–9 from the
 [Orca acceptance script](../../../../docs/internals/testing/browser-workbench-orca-acceptance.md)
 and the local Worker failure for [HYS-1 step 15](../../../../docs/internals/testing/react-hysteresis-orca.md#steps).
-It does not supply presentation/edit/conflict/study-restart/multipage/hosted-Worker/import
+The Go fixture does not supply presentation/edit/conflict/study-restart/multipage/hosted-Worker/import
 fixtures. Unprovided setups and actual Firefox/Linux/Orca, HYS and installed-tool
 acceptance remain **NOT RUN**. No production endpoint, flag, schema or default
 science changes. All three Go files are excluded unless `orca_fixture` is set.
@@ -233,3 +235,171 @@ harness rather than producing a success-shaped empty digest.
 Actual human tasks must still record tester, OS/Firefox/Orca/synthesizer settings,
 keyboard layout, speech, focus and per-task outcome. Automated fixture contracts
 only establish engineering setup, never speech or accessibility qualification.
+
+## Local Configuration for tasks 5 and 6
+
+This is a separate setup for [YAML preservation and stale edits](../../../../docs/internals/testing/browser-workbench-orca-acceptance.md#5-preserve-yaml-and-perform-a-byte-identical-no-op-save).
+Use the normal authenticated **local** binary, not the Go harness above, a static
+preview or hosted. No Go test tags, HYS session, tester or human result are
+needed to run the automated checks. Human Firefox/Linux/Orca verdict: **NOT RUN**.
+
+### Start a disposable session
+
+Use two Bash terminals at the same isolated checkout root on Linux. In both,
+use the same **new, empty, private**, short absolute `TMPDIR` (not a symlink),
+assigned `AUTOWORK_PORT_BASE` with base through +16 free, and `umask 077`.
+Use Go 1.26.12 with CGO/desktop libraries, Node 24.19.0 and npm 11.17.0
+([web setup](../../../../web/README.md)). Start with no harness `GOFLAGS`.
+Stop on any failed command. In terminal A:
+
+```bash
+: "${TMPDIR:?Set a fresh private temporary directory}"
+(cd web && npm ci && npm run build:local)
+node web/src/local/build-native.mjs "$TMPDIR/fecim"
+git rev-parse HEAD
+sha256sum < "$TMPDIR/fecim"
+sha256sum internal/browserui/assets/local-manifest.json web/test/orca-config{,.test}.mjs \
+  web/test/e2e/workbench.spec.ts examples/research-design-workbench/*.yaml
+node web/test/orca-config.mjs
+```
+
+A prints a private `Grant:` and the baseline `project.yaml` SHA-256. Leave A
+running. It takes **no path arguments**. It makes four new studies, only from
+`project.yaml`, `design.yaml` and `sweep.yaml` in the pinned example. Expected
+bytes and digests stay in memory outside the grant. The original has
+`name:   'Orca original'   # keep this comment`, CRLF, no final newline and
+unexposed `model_version: fecim-system-v1`.
+
+In terminal B, serve only that fresh grant (not `TMPDIR` itself):
+
+```bash
+: "${TMPDIR:?Use the same private temporary directory as terminal A}"
+: "${AUTOWORK_PORT_BASE:?Set your assigned port base}"
+grants=("$TMPDIR"/orca-config-*)
+if [[ ${#grants[@]} == 1 && -d ${grants[0]} && ! -L ${grants[0]} ]]; then
+  "$TMPDIR/fecim" serve --root "${grants[0]}" --port "$((AUTOWORK_PORT_BASE + 12))"
+else
+  echo 'Expected one fresh grant; restart in an empty private TMPDIR.'
+fi
+```
+
+Use a disposable Firefox session. Open B's single-use loopback link within
+60 seconds (Ctrl+L, paste, Enter); if expired, type `renew` in B for a new
+link and start again. Keep links, tokens, paths, clipboard contents, screenshots,
+transcripts and raw logs private. Never use a real project or another writer.
+
+### Keyboard procedure
+
+Use Tab/Shift+Tab to the named control, Enter to activate, Ctrl+A then type to
+replace a field, and Orca browse commands to read the heading, status and alert.
+For **each** study choose **Projects**, **Close project** if one is open, then
+**Relative project path**. Enter the study directory name, Tab to **Open project**,
+press Enter, wait for **Project opened**, then activate **Continue to Configuration**.
+Check **Study name** is `Orca original` and **Hypothesis** is `Increasing ADC
+resolution trades area and energy for readout fidelity.`
+
+Below, **save** means **Save project.yaml** only. Wait for each operation to
+finish (save enabled again and status or new conflict present). For each terminal
+command Alt+Tab to A, type just the command, Enter, wait for `OK` and the SHA-256,
+then return to Firefox. Do not queue edits, race a request, refresh the tab, or
+use a delay as proof of completion. A cannot observe HTTP or speech.
+
+**5 — `orca-save`**
+
+1. Save untouched. Read the status. Run `check-original`; require the baseline.
+2. Replace Study name with `Temporary`, then replace it with `Orca original`
+   **before** saving. Save once. Run `check-original` again; require the baseline.
+3. Replace Study name with `Orca changed`, save, then activate **Reload
+   configuration and discard edits**. Confirm `Orca changed`. Run `check-saved`.
+   This checks the actual Go rewrite including the comment, model version and
+   both untouched documents. Formatting can normalize on this real edit only.
+
+All three statuses are **Saved project.yaml**. This is not “unchanged”; the
+second identical message may not produce a new announcement. Record what was
+actually heard and focused. The verifier checks bytes, not whether a PUT happened.
+
+**6 — three independent studies**
+
+1. `orca-stale`: type `Orca draft` in Study name, **do not save yet**. Run `first`,
+   then save. Read **Configuration conflict**, Study name, yours `Orca draft`,
+   on disk `Disk one`. Check the draft remains. Run `check-first` (same hash as
+   `first`). After review run `second`, then activate **Reapply reviewed edits**.
+   Read the second conflict: same draft, disk `Disk two`. Run `check-second`
+   (same hash as `second`). Review again and activate **Reapply reviewed edits**
+   without another external edit. Expect **Saved project.yaml**, `Orca draft`
+   and Hypothesis `External two`. Run `check-reapplied`. The external edits
+   change both fields; only Study name was submitted, so only it is listed.
+2. `orca-noop`: leave the freshly loaded fields alone. Run `noop`, then save.
+   Expect a conflict with no field entries, not success. Run `check-noop`
+   (same hash as `noop`). Activate **Reload and discard my edits** in the alert.
+   Confirm `Disk one` and `External one`.
+3. `orca-missing`: type `Orca draft` without saving, run `omit`, then save.
+   Check the retained draft, read the conflict and run `check-omitted` (same
+   hash as `omit`). **Presentation gap:** the response marks the name unavailable,
+   but the alert says “on disk Literal editor text; no unit conversion or automatic
+   merge”, not “On-disk field is unavailable”. Do not count this as the required
+   missing-value announcement. Do **not** reapply or reload invalid YAML. Run
+   `restore` first; require the baseline. Now activate **Reload and discard my
+   edits**, confirm `Orca original` instead of the draft and run `check-restored`.
+
+For example, `second` before `first` yields `Refused: Unexpected bytes:
+orca-stale/project.yaml`. Stop on unexpected bytes, a replaced file, missing
+confirmation or an unexpected outcome. Do not force a write. If still at the
+known omitted state, `restore` accepts only those exact bytes. Close the tab,
+stop B with Ctrl+C and type `quit` in A (EOF also exits). Inspect private evidence,
+then remove only your own disposable directory. Repeat with a fresh directory,
+not an existing destination. These guards assume serialized actions in a private
+session, not protection from a simultaneous hostile writer.
+
+### Automated evidence for tasks 5–6 (2027-01-01)
+
+From the repository root, with the same prerequisites and Playwright engines
+installed per the web setup, run serially **without** the manual server:
+
+```bash
+node --test web/test/orca-config.test.mjs
+go test -count=1 ./workbench/project ./workbench/server -run '^(TestSaveConfiguration|TestWebResearchWorkflow)$'
+(cd web && npm ci && npm run typecheck && npm test && npm run build:local && \
+  FECIM_WEB_PROFILE=local FECIM_WEB_SUITE=shared npm run test:e2e -- test/e2e/workbench.spec.ts --project=desktop-firefox --project=desktop-chromium)
+env CGO_ENABLED=1 xvfb-run -a go test ./... -timeout=10m
+git diff --check
+git diff --exit-code -- examples/research-design-workbench
+```
+
+Ubuntu 24.04.5, standalone base 20200 (+12 for the authenticated server).
+Focused RED: `ERR_MODULE_NOT_FOUND` for `orca-config.mjs`; GREEN: 6/6, including
+terminal input, corruption, wrong state and file substitution. Both named Go
+tests passed. Typecheck, 24 Node tests and local build passed. Use a real path
+for `TMPDIR` in `npm test`: a symlink prevented the existing stage test from
+matching its injected failure path on the first attempt. Workbench: 14/14,
+seven each on desktop Firefox 150.0.2 and Chromium 156.0.8078.149, no skips.
+A separate automated Firefox run drove the terminal and embedded binary through
+both no-ops, changed save and two conflicts to successful reapply. The full
+CGO/Xvfb Go check passed (164 packages with tests), as did both diff checks.
+
+The local spec checks each separate configuration PUT, exact `If-Match` and
+`{document:"project.yaml", changes:…}` (never replacement YAML). Both no-ops
+returned 200 and the loaded ETag, first `[]`, then only `/name` = `Orca original`.
+The changed save returned a new ETag and reloaded value. Both draft conflicts,
+the stale empty save and missing-name save returned 412 without changing disk.
+Each reapply used the preceding 412 `revision`; only the second succeeded.
+Missing-name evidence is `on_disk_available: false` and `Availability: unavailable`,
+not proof of speech. These engineering checks do not qualify focus or speech.
+
+Candidate source base `b2573e44631fa0dca587ddf5e45acbec734c44ba` plus the test
+files identified below. SHA-256 values for this run (record your own; retain the
+local manifest privately for its Go/core, UI, API and per-asset/WASM hashes):
+
+| Input or checkpoint | SHA-256 |
+| --- | --- |
+| Embedded candidate built for terminal check | `1c7ff0be2ab0557003034769740cabb2b054daf390b698c0ddab296b68f99668` |
+| `internal/browserui/assets/local-manifest.json` | `46cfea299a830c868c16bffb35ee2c21c2d29ddf5d4f4df83f2aebcb53dbed51` |
+| `web/test/orca-config.mjs` | `0776efada09b1372266e6a4165949ec6fa11c8b2550f571df51cbdb400e248ac` |
+| `web/test/orca-config.test.mjs` | `7d7305c9bafcf734b8a1ecc82d6f3edace751c54ac0a4eeba597ab61342ceca5` |
+| `web/test/e2e/workbench.spec.ts` | `0df7854c14096a781700ba0b650816f81f3b03701266a47a95714b97f99a19ec` |
+| Baseline / both no-ops / restored | `5938b58d9b6e69c28011901b8eb8ac7c4a095e405a01cd1ae319b766e1402718` |
+| `check-saved` | `8ef90efef62fe2c5f14edd8b420b863423f1543dab4b5d16b3f397e4e983c9c6` |
+| `first` / `noop` and corresponding checks | `4b89f932b74b39d010fa994803afaf8c98400f2f602fc6ebdf733db3769b62f2` |
+| `second` / `check-second` | `a76afde8398a963c43cf88c98dc167332b70f5229bbcbfa7f03af9c1c5d84343` |
+| `omit` / `check-omitted` | `14f8ff8f0a9d525bfaf6329ee6429c876a37e0f72bd9a678466cbc5b08d4abf5` |
+| `check-reapplied` | `ce164d1894e0000b09d96c2df2c614049961fa772b7ba6a3ed5a055a3534f1eb` |
