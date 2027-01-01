@@ -2,11 +2,14 @@ package rusthzo_test
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"math"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"testing"
+	"time"
 
 	fe "fecim-lattice-tools/module1-hysteresis/pkg/ferroelectric"
 )
@@ -35,7 +38,8 @@ func mismatch(want, got []byte) string {
 	return ""
 }
 
-func TestReference(t *testing.T) {
+func reference(t *testing.T) []byte {
+	t.Helper()
 	mat := fe.DefaultHZO()
 	if mat.Ec != 1.2e8 {
 		t.Fatalf("Ec = %g", mat.Ec)
@@ -59,24 +63,42 @@ func TestReference(t *testing.T) {
 	if !(p[0] < 0 && p[200] > 0 && p[400] < 0 && p[100] != p[300]) {
 		t.Fatal("missing polarization reversal or hysteresis")
 	}
+	return expected.Bytes()
+}
+
+func TestReference(t *testing.T) {
+	expected := reference(t)
 	t.Run("fixture", func(t *testing.T) {
 		data, err := os.ReadFile("testdata/hzo-loop-v1.tsv")
 		if err != nil {
 			t.Fatal(err)
 		}
-		if diff := mismatch(expected.Bytes(), data); diff != "" {
+		if diff := mismatch(expected, data); diff != "" {
 			t.Fatal(diff)
 		}
 	})
 	t.Run("fresh exports", func(t *testing.T) {
-		for range 2 {
-			cmd := exec.Command("go", "run", "./cmd/export")
+		// Run the binary directly so a timeout kills the exporter, not just go run.
+		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+		defer cancel()
+		run := func(name string, args ...string) []byte {
+			t.Helper()
+			cmd := exec.CommandContext(ctx, name, args...)
 			cmd.Stderr = os.Stderr
+			cmd.WaitDelay = 2 * time.Second
 			data, err := cmd.Output()
-			if err != nil {
-				t.Fatal(err)
+			if ctx.Err() != nil {
+				t.Fatalf("%s: %v", cmd, ctx.Err())
 			}
-			if diff := mismatch(expected.Bytes(), data); diff != "" {
+			if err != nil {
+				t.Fatalf("%s: %v", cmd, err)
+			}
+			return data
+		}
+		exporter := filepath.Join(t.TempDir(), "export.exe")
+		run("go", "build", "-o", exporter, "./cmd/export")
+		for range 2 {
+			if diff := mismatch(expected, run(exporter)); diff != "" {
 				t.Fatal(diff)
 			}
 		}
@@ -84,14 +106,11 @@ func TestReference(t *testing.T) {
 }
 
 func TestRejectCorruption(t *testing.T) {
-	data, err := os.ReadFile("testdata/hzo-loop-v1.tsv")
-	if err != nil {
-		t.Fatal(err)
-	}
+	// Only slice known-good rows. The fixture itself may be malformed.
+	data := reference(t)
 	start := len(header) + 34
-	if len(data) != len(header)+401*34 {
-		t.Fatal("invalid fixture size")
-	}
+	shortRow := bytes.Clone(data)
+	shortRow[start+1] = '\n'
 	altered := bytes.Clone(data)
 	altered[start+32] ^= 1
 	rows := bytes.SplitAfter(data, []byte("\n"))
@@ -102,6 +121,7 @@ func TestRejectCorruption(t *testing.T) {
 	}{
 		{"empty", nil, "header"},
 		{"truncated", data[:len(data)-1], "sample 400 P_C_m2"},
+		{"short row", shortRow, "sample 1 E_V_m"},
 		{"reordered", bytes.Replace(data, bytes.Join(rows[2:4], nil), bytes.Join([][]byte{rows[3], rows[2]}, nil), 1), "sample 1 E_V_m"},
 		{"duplicate", bytes.Replace(data, rows[2], rows[1], 1), "sample 1 E_V_m"},
 		{"nonfinite", bytes.Replace(data, rows[2][17:33], []byte("7ff0000000000000"), 1), "sample 1 P_C_m2"},
