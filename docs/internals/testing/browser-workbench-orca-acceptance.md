@@ -161,6 +161,92 @@ Fixture controls must be test-only, not an unauthenticated production endpoint. 
 
 **Failure criteria:** UI invents old job success/cancellation, hides intact runs, claims interrupted compute is still active, clears disk data, silently uses incompatible assets, or shows only a hash-equality warning for intentionally different core/frontend fingerprints. A stale/missing asset startup refusal also requires separate automated coverage.
 
+### Task 10 local procedure — 2027-01-01
+
+This supplements the original criteria and the December notes below. **Manual Orca result: NOT RUN.** The key is to keep tab A alive. A fresh launch replaces the current document with Hysteresis, so always reauthenticate in tab B of the **same** private window. The two tabs share the new cookie, not the in-memory execution. No reset fixture, interrupted write, developer tools or API commands are needed.
+
+#### Prepare once
+
+Use an isolated Linux checkout with the exact Go from `go.mod`, CGO and [desktop libraries](../../guides/installation.md#desktop-build-dependencies), Node 24.19.0, npm 11.17.0 and [provisioned Playwright engines](../../../web/README.md#browser-and-scientific-checks). Reserve the assigned `AUTOWORK_PORT_BASE` through `+16` exclusively. From the repository root, in one private Bash terminal with GNU `timeout`, run these steps serially. Stop on any error or timeout. The two-hour limits are safety stops, not task timing targets; if one expires, discard the case and start fresh. Use no real projects, browser accounts, debug logging, clipboard history/sync or recording. Keep raw logs and existing suite artifacts private; never copy launch links, cookies, terminal scrollback or private paths into evidence.
+
+```bash
+umask 077
+: "${AUTOWORK_PORT_BASE:?export the assigned base first}"
+unset DEBUG PWDEBUG
+lab=$(mktemp -d /tmp/orca.XXXXXXXX) || exit 1
+export TMPDIR="$lab"
+port=$((AUTOWORK_PORT_BASE + 16))
+mkdir "$lab/restart" "$lab/empty" "$lab/browser1" "$lab/browser2"
+git rev-parse HEAD
+timeout 60 go version && node -v && timeout 30 npm -v
+(cd web && timeout -k 10s 10m npm ci && timeout -k 10s 15m npm run build:local && timeout -k 10s 15m node src/local/build-native.mjs "$TMPDIR/fecim-orca")
+sha256sum < "$TMPDIR/fecim-orca"
+sha256sum internal/browserui/assets/local-manifest.json web/dist-local/engine/manifest.json
+(cd web && timeout -k 15s 10m node test/orca/local-restart.mjs "$TMPDIR/fecim-orca")
+# Only for these native tests: map their +94 and +95 listeners to the reserved base and base +1.
+AUTOWORK_PORT_BASE=$((AUTOWORK_PORT_BASE - 94)) timeout -k 10s 10m go test -count=1 -v ./cmd/fecim-lattice-tools ./workbench/server -run '^(TestServeCommand|TestBrowserShutdownCancelsBeforeHTTPDrain|TestHysteresisLocalSession|TestWebResearchWorkflow)$'
+```
+
+Record the revision, binary SHA-256, UI, synthetic UI, core, manifests and normal asset digest for **your** build. The [opt-in check](../../../web/test/orca/local-restart.mjs) runs both cases in each engine with its own temporary grants, not the two directories above. Missing engines, skipped scenarios or failed checks are not passes. `TestServeCommand` checks missing/stale assets separately, including rejection before listening; that refusal is **not** the browser warning.
+
+Use Firefox with Orca running and only loopback navigation. Switch applications with Alt+Tab, tabs with Ctrl+PageUp/PageDown. Use Tab/Shift+Tab and Enter for links/buttons and Orca browse and table commands to inspect results. For each launch, use the keyboard to transfer the one-time terminal URL directly to the indicated tab's address bar (Ctrl+L, paste, Enter; clear the clipboard). Wait for Hysteresis and an enabled Material control. If the link expires or was used, type `renew` and Enter in the running server terminal. In the failed sign-in tab, navigate to `about:blank` first, then open the new link. Changing only the fragment on the failed page does not rerun sign-in. Never reload A to fix authentication. In Hysteresis, expand **Model assumptions, material and build identity** to inspect UI and Identity / build; compare each to its own expected hash, not to each other.
+
+#### Restart with a completed study
+
+```bash
+timeout -k 10s 2h firefox --new-instance --profile "$lab/browser1" --private-window about:blank &
+timeout --foreground -k 10s 2h "$lab/fecim-orca" serve --root "$lab/restart" --port "$port"
+```
+
+1. Sign in in A. Follow **Projects**. Enter `orca-restart` in **Project name**, activate **Create project** and wait for “Project opened”. In **Study steps** choose **Experiment**, leave Workers at 1 and activate **Run study** once. Wait for “Execution succeeded: 8 of 8 points committed; 0 reused, 0 failed, 0 cancelled”. Do not stop a running job.
+2. Follow **Results**. In the runs table, record all eight distinct **Run ID / inspect** row headers, not row numbers. Return to **Experiment** and locate **Reconnect authoritative state**. Leave A open there.
+3. In the server terminal press Ctrl+C and wait for the prompt. Restart the **same** candidate on the **same** grant and port:
+
+   ```bash
+   timeout --foreground -k 10s 2h "$lab/fecim-orca" serve --root "$lab/restart" --port "$port"
+   ```
+
+4. **Before signing in**, activate **Reconnect authoritative state** in A. Read the status above the controls: “Connection interrupted” and “Authentication required; renew launch link in terminal”. Do not choose Run or Discover. Open B with Ctrl+T and use the restarted server's fresh link there. Return to A and activate **Reconnect authoritative state** again.
+5. Listen for “Execution is no longer known after restart or eviction. Reopen the project and inspect integrity-checked stored runs; no terminal outcome is assumed.” Check **State** for “Unknown — execution no longer known”. Record where focus goes as Reconnect becomes disabled. Report any retained success text, misleading counts, lost focus or missing announcement separately. The authenticated 404 is not a terminal outcome. If A was replaced, the old ID is lost; start the case again with fresh scratch directories.
+6. In B follow **Projects**. Put `orca-restart` in **Relative project path**, activate **Open project**, then **Results**. Compare the full ID sets. Activate **Verify stored runs** and read “Verified stored runs using Go integrity review”. Stop on missing IDs or integrity failure. Only now follow **Experiment** and **Run study** once. Expect eight committed and **8 reused**. Quit this private Firefox instance and stop the server with Ctrl+C; wait for the prompt.
+
+#### Separate read-only mismatch
+
+```bash
+timeout -k 10s 2h firefox --new-instance --profile "$lab/browser2" --private-window about:blank &
+(cd web && timeout --foreground -k 10s 15m node test/orca/stale-preview.mjs)
+```
+
+1. In fresh A, **before authentication**, open the printed static `http://127.0.0.1:PORT/projects` address (`PORT` is base +16). Wait for the **Action failed** alert and a JSON parsing error. The static preview returns HTML instead of roots JSON. This loads the lazy local adapter but is **not** a mismatch. Never open, create or modify a project in this case.
+2. Activate the **FeCIM Lattice Tools** brand link. Wait for the **Research workbench** heading. Stay there without reloading. In the terminal press Enter at the [preview helper](../../../web/test/orca/stale-preview.mjs) prompt and wait for “Static preview stopped.” and the shell prompt. If the ten-minute prompt expires, start this case over. Start the unchanged embedded server on that origin:
+
+   ```bash
+   timeout --foreground -k 10s 2h "$lab/fecim-orca" serve --root "$lab/empty" --port "$port"
+   ```
+
+3. Sign in in B (Ctrl+T). Back in A, activate the **Projects** navigation link, not the address bar. Only now expect the focused **Action failed** alert: “Local/UI fingerprint mismatch; rebuild and reload”. Authentication failure, the initial parse error or a Worker warning does not count. The alert supplies neither a reload button nor both identities.
+4. Press Ctrl+R in A. The embedded binary already has matching assets: expect **Projects**, a populated **Granted project root**, enabled **Create project** and no alert. Do not submit. If the normal pair is actually stale, stop, repeat the normal build and native build together, then launch and authenticate afresh. Quit this Firefox instance and stop only this server with Ctrl+C. Repeat the two `sha256sum` commands above; expect unchanged hashes. After the processes exit, remove only this session's disposable directory and clear terminal scrollback.
+
+The preview uses Vite `local-app` in a fresh private directory, overriding only the compiled `__FECIM_UI__` with SHA-256 of `orca-stale:` plus the real UI hash. It is never staged or qualified. This exercises an already-loaded stale document, not a browser cache policy, an interrupted computation, eviction or hosted recovery.
+
+#### Automated observations only — 2027-01-01
+
+Candidate source `57c2af1dd76d00a85524ad598d69e1cbcaefbdc8` (after syncing main). The core fingerprint includes tracked Go tests, so even a test-only base update can change it. SHA-256 identities:
+
+```text
+binary          d33c905abc8151571792bc476cc66ab9a8ef79010ef3be0613122d90da06a59d
+UI              61edd571b68f8564b8f72903463c865bc745b491d405f9e821097a5acd079967
+synthetic UI    c03f775dcdb56b5e28499f820be8c4eaef5fb1f309ca825b09744cd68821389f
+core            d050f76a901799b0014c2f74625e5781ca220c5ff87832076842fe217e034278
+local manifest  651278136656b6bb44935da28d708a2dcd263bb82f7a1750722eb34e92defc1c
+engine manifest 370fa91dce881f19c1a0618c72e433c249a9991546a68a133aedf9ec9447a801
+normal assets   4a7e479fe9ca7fae20d46b7cc2339ec2618b52e6d5544a0d960bae1609ff46d6
+```
+
+- RED on `974f927934daa6f849fd6c6937cb206c8aa88a7a` with the Node check above (exit 1 each): keeping the process alive failed the required 401; previewing matching assets reached authenticated roots 200 but failed the mismatch assertion. After setup, both cases passed in both engines. Separate checks on that revision passed (exit 0): four targeted native tests above, web typecheck, 18 Node tests, 12 local shared desktop workbench tests and `env CGO_ENABLED=1 xvfb-run -a go test ./... -timeout=10m`.
+- GREEN on the synced candidate in a clean checkout (install, local build, native build and opt-in check above each exited 0): Firefox 150.0.2 and Chromium 156.0.8078.149 each observed the same old execution GET return 401 then 404 without another start. Eight unique stored IDs matched after reopen (SHA-256 of sorted IDs, one LF after each: `907d2261e98199e5e221609c2d5b6768f03d7fc3febccbef9c3cd448bcb71068`), integrity verification succeeded and the rerun reused eight. Both saw static HTML, then authenticated roots 200 with the expected UI/core, the mismatch alert and working Projects after reload. No project writes in this case. Binary and normal asset trees (`dist-local`, `.fecim`, embedding stage) unchanged.
+- DOM observations in both engines: Reconnect retained focus at 401 but not at 404. Despite the unknown State and recovery status, **the old success remained in Experiment and in the global live region**. Do not infer a new success or that anything was spoken. Record actual speech, focus and missing or contradictory feedback separately against the original criteria; this is not accessibility sign-off.
+
 ## 11. Sort, filter and page the primary run table
 
 **Start state:** Multi-page fixture open in Results, at page 1 with the manifest-defined sort.
