@@ -167,7 +167,7 @@ This supplements the original criteria and the December notes below. **Manual Or
 
 #### Prepare once
 
-Use an isolated Linux checkout with the exact Go from `go.mod`, CGO and [desktop libraries](../../guides/installation.md#desktop-build-dependencies), Node 24.19.0, npm 11.17.0 and [provisioned Playwright engines](../../../web/README.md#browser-and-scientific-checks). Reserve the assigned `AUTOWORK_PORT_BASE` through `+16` exclusively. From the repository root, in one private Bash terminal, run these steps serially. Stop on any error. Use no real projects, browser accounts, debug logging, clipboard history/sync or recording. Keep raw logs and existing suite artifacts private; never copy launch links, cookies, terminal scrollback or private paths into evidence.
+Use an isolated Linux checkout with the exact Go from `go.mod`, CGO and [desktop libraries](../../guides/installation.md#desktop-build-dependencies), Node 24.19.0, npm 11.17.0 and [provisioned Playwright engines](../../../web/README.md#browser-and-scientific-checks). Reserve the assigned `AUTOWORK_PORT_BASE` through `+16` exclusively. From the repository root, in one private Bash terminal with GNU `timeout`, run these steps serially. Stop on any error or timeout. The two-hour limits are safety stops, not task timing targets; if one expires, discard the case and start fresh. Use no real projects, browser accounts, debug logging, clipboard history/sync or recording. Keep raw logs and existing suite artifacts private; never copy launch links, cookies, terminal scrollback or private paths into evidence.
 
 ```bash
 umask 077
@@ -178,23 +178,24 @@ export TMPDIR="$lab"
 port=$((AUTOWORK_PORT_BASE + 16))
 mkdir "$lab/restart" "$lab/empty" "$lab/browser1" "$lab/browser2"
 git rev-parse HEAD
-go version && node -v && npm -v
-(cd web && npm ci && npm run build:local && node src/local/build-native.mjs "$TMPDIR/fecim-orca")
+timeout 60 go version && node -v && timeout 30 npm -v
+(cd web && timeout -k 10s 10m npm ci && timeout -k 10s 15m npm run build:local && timeout -k 10s 15m node src/local/build-native.mjs "$TMPDIR/fecim-orca")
 sha256sum < "$TMPDIR/fecim-orca"
 sha256sum internal/browserui/assets/local-manifest.json web/dist-local/engine/manifest.json
-(cd web && node test/orca/local-restart.mjs "$TMPDIR/fecim-orca")
-go test -count=1 -v ./cmd/fecim-lattice-tools ./workbench/server -run '^(TestServeCommand|TestBrowserShutdownCancelsBeforeHTTPDrain|TestHysteresisLocalSession|TestWebResearchWorkflow)$'
+(cd web && timeout -k 15s 10m node test/orca/local-restart.mjs "$TMPDIR/fecim-orca")
+# Only for these native tests: map their +94 and +95 listeners to the reserved base and base +1.
+AUTOWORK_PORT_BASE=$((AUTOWORK_PORT_BASE - 94)) timeout -k 10s 10m go test -count=1 -v ./cmd/fecim-lattice-tools ./workbench/server -run '^(TestServeCommand|TestBrowserShutdownCancelsBeforeHTTPDrain|TestHysteresisLocalSession|TestWebResearchWorkflow)$'
 ```
 
 Record the revision, binary SHA-256, UI, synthetic UI, core, manifests and normal asset digest for **your** build. The [opt-in check](../../../web/test/orca/local-restart.mjs) runs both cases in each engine with its own temporary grants, not the two directories above. Missing engines, skipped scenarios or failed checks are not passes. `TestServeCommand` checks missing/stale assets separately, including rejection before listening; that refusal is **not** the browser warning.
 
-Use Firefox with Orca running and only loopback navigation. Switch applications with Alt+Tab, tabs with Ctrl+PageUp/PageDown. Use Tab/Shift+Tab and Enter for links/buttons and Orca browse and table commands to inspect results. For each launch, use the keyboard to transfer the one-time terminal URL directly to the indicated tab's address bar (Ctrl+L, paste, Enter; clear the clipboard). Wait for Hysteresis and an enabled Material control. If the link expires or was used, type `renew` and Enter in the running server terminal and use the new link in that tab. Never reload A to fix authentication. In Hysteresis, expand **Model assumptions, material and build identity** to inspect UI and Identity / build; compare each to its own expected hash, not to each other.
+Use Firefox with Orca running and only loopback navigation. Switch applications with Alt+Tab, tabs with Ctrl+PageUp/PageDown. Use Tab/Shift+Tab and Enter for links/buttons and Orca browse and table commands to inspect results. For each launch, use the keyboard to transfer the one-time terminal URL directly to the indicated tab's address bar (Ctrl+L, paste, Enter; clear the clipboard). Wait for Hysteresis and an enabled Material control. If the link expires or was used, type `renew` and Enter in the running server terminal. In the failed sign-in tab, navigate to `about:blank` first, then open the new link. Changing only the fragment on the failed page does not rerun sign-in. Never reload A to fix authentication. In Hysteresis, expand **Model assumptions, material and build identity** to inspect UI and Identity / build; compare each to its own expected hash, not to each other.
 
 #### Restart with a completed study
 
 ```bash
-firefox --new-instance --profile "$lab/browser1" --private-window about:blank &
-"$lab/fecim-orca" serve --root "$lab/restart" --port "$port"
+timeout -k 10s 2h firefox --new-instance --profile "$lab/browser1" --private-window about:blank &
+timeout --foreground -k 10s 2h "$lab/fecim-orca" serve --root "$lab/restart" --port "$port"
 ```
 
 1. Sign in in A. Follow **Projects**. Enter `orca-restart` in **Project name**, activate **Create project** and wait for “Project opened”. In **Study steps** choose **Experiment**, leave Workers at 1 and activate **Run study** once. Wait for “Execution succeeded: 8 of 8 points committed; 0 reused, 0 failed, 0 cancelled”. Do not stop a running job.
@@ -202,7 +203,7 @@ firefox --new-instance --profile "$lab/browser1" --private-window about:blank &
 3. In the server terminal press Ctrl+C and wait for the prompt. Restart the **same** candidate on the **same** grant and port:
 
    ```bash
-   "$lab/fecim-orca" serve --root "$lab/restart" --port "$port"
+   timeout --foreground -k 10s 2h "$lab/fecim-orca" serve --root "$lab/restart" --port "$port"
    ```
 
 4. **Before signing in**, activate **Reconnect authoritative state** in A. Read the status above the controls: “Connection interrupted” and “Authentication required; renew launch link in terminal”. Do not choose Run or Discover. Open B with Ctrl+T and use the restarted server's fresh link there. Return to A and activate **Reconnect authoritative state** again.
@@ -212,15 +213,15 @@ firefox --new-instance --profile "$lab/browser1" --private-window about:blank &
 #### Separate read-only mismatch
 
 ```bash
-firefox --new-instance --profile "$lab/browser2" --private-window about:blank &
-(cd web && node test/orca/stale-preview.mjs)
+timeout -k 10s 2h firefox --new-instance --profile "$lab/browser2" --private-window about:blank &
+(cd web && timeout --foreground -k 10s 15m node test/orca/stale-preview.mjs)
 ```
 
 1. In fresh A, **before authentication**, open the printed static `http://127.0.0.1:PORT/projects` address (`PORT` is base +16). Wait for the **Action failed** alert and a JSON parsing error. The static preview returns HTML instead of roots JSON. This loads the lazy local adapter but is **not** a mismatch. Never open, create or modify a project in this case.
 2. Activate the **FeCIM Lattice Tools** brand link. Wait for the **Research workbench** heading. Stay there without reloading. In the terminal press Enter at the [preview helper](../../../web/test/orca/stale-preview.mjs) prompt and wait for “Static preview stopped.” and the shell prompt. If the ten-minute prompt expires, start this case over. Start the unchanged embedded server on that origin:
 
    ```bash
-   "$lab/fecim-orca" serve --root "$lab/empty" --port "$port"
+   timeout --foreground -k 10s 2h "$lab/fecim-orca" serve --root "$lab/empty" --port "$port"
    ```
 
 3. Sign in in B (Ctrl+T). Back in A, activate the **Projects** navigation link, not the address bar. Only now expect the focused **Action failed** alert: “Local/UI fingerprint mismatch; rebuild and reload”. Authentication failure, the initial parse error or a Worker warning does not count. The alert supplies neither a reload button nor both identities.
