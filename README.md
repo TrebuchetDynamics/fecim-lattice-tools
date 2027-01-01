@@ -19,7 +19,7 @@ A **simulation-only research and design workbench** for device, array and circui
 - **React web candidate — all seven module views and the research workflow.** Hosted runs Go Workers for bounded studies, Hysteresis, Crossbar, Circuits, Comparison and read-only Documentation. MNIST inference and EDA generation require the authenticated local application; their hosted views are read-only help/imports.
 - **Legacy Fyne desktop — seven expert workspaces.** Still the default desktop launch. Retained for compatibility.
 
-React is the primary target for new UI work. Fyne is deprecated compatibility, **not removed**. Automated browser checks do not supply real screen-reader evidence: hosted and authenticated local Orca + Firefox/Linux qualification is **NOT RUN**. Real installed EDA tool qualification is also **NOT RUN**. See the [architecture decision](./docs/internals/adr/0005-unified-react-hosted-and-local.md#decision) and [web application guide](./web/README.md).
+React is the primary target for new UI work. Fyne is deprecated compatibility, **not removed**. Automated browser checks do not supply real screen-reader evidence: hosted and authenticated local Orca + Firefox/Linux qualification is **NOT RUN**. Real installed EDA tool qualification is also **NOT RUN**. See the [current browser architecture](./docs/internals/adr/0005-unified-react-hosted-and-local.md#decision) and [web application guide](./web/README.md).
 
 ## Reproducibility demonstration
 
@@ -124,7 +124,7 @@ mkdir -p "$HOME/fecim-projects"
 ./fecim-lattice-tools serve --root "$HOME/fecim-projects"
 ```
 
-Open the short-lived terminal launch link. Do not share it. Then choose **Projects → Configuration → Experiment → Results**. Local operations support explicit revision-checked edits, validation, persistent run/reuse/cancel/reconnect, inspection, 2–4-run comparison, stored-run verification, reports and selected-run export. A plain Go build has no embedded browser assets. Node is not required to use the built binary.
+Open the short-lived terminal launch link. Do not share it. Then choose **Projects → Configuration → Experiment → Results**. Local operations support explicit revision-checked edits, validation, persistent run/reuse/cancel/reconnect, inspection, 2–4-run comparison, stored-run verification, reports and selected-run export. If `serve` reports `browser-assets-unavailable`, rebuild with `make build-browser` and use the resulting binary; a plain Go build has no embedded browser assets. Node is not required to use the built binary.
 
 The hosted profile provides Hysteresis, bounded studies, Crossbar, Circuits, Comparison and read-only Documentation. Go Workers own browser computation, without scientific upload, persistence, downloads or localhost probing. Its eight-point example uses 16/32-row arrays to fit the Go-owned 32×32 cap. The original 64-row study remains native-only. MNIST inference and EDA generation require the authenticated local application; their hosted views provide read-only help/imports. Real installed EDA tool qualification remains NOT RUN. See the [web build and protocol guide](./web/README.md) and [research workflow](./docs/guides/research-design-workbench.md#browser-research-workflow-candidate).
 
@@ -175,6 +175,8 @@ Use the tools to compare assumptions, test hypotheses and produce reviewable pre
 
 ## Architecture
 
+### Current product
+
 ```text
 Project bundle: project / design / sweep YAML
                     │
@@ -185,11 +187,19 @@ Go workbench: load → expand → run → analyze → report
 Immutable runs + JSON / CSV / Markdown
 
 Shared models: device · array · DAC / ADC / TIA · EDA
-Interfaces:    CLI · React / Go Workers + local API · legacy Fyne
+Interfaces:    CLI · legacy Fyne
+Hosted React:  Go/WASM Workers only; no local API connection
+Local React:   Go/WASM Workers and authenticated same-origin Go API
 Checks:        regression · literature · integration
 ```
 
-The workbench core is local and file-based. It needs no database, remote solver, distributed scheduler, optimizer framework or Rust rewrite. The optional local browser adapter adds an authenticated loopback service; it does not change the default launch. Go retains scientific computation, defaults, values, evidence and identities. See the [architecture](./docs/internals/architecture/ARCHITECTURE.md) and [research workflow guide](./docs/guides/research-design-workbench.md).
+The workbench core is local and file-based. Go owns scientific computation, defaults, values, evidence and identities. The optional local browser adapter does not change the default launch. See the [architecture guide](./docs/internals/architecture/ARCHITECTURE.md) and [research workflow guide](./docs/guides/research-design-workbench.md).
+
+### First experiment and accepted target
+
+The [HZO migration coordination issue](https://github.com/TrebuchetDynamics/fecim-lattice-tools/issues/69) tracks the first experiment: freeze one Go HZO Preisach loop, port it to native Rust and WASM, then show an opt-in comparison in both React profiles. This is not a replacement or a performance claim.
+
+The owner-approved destination is an open-source, browser-first workbench for ferroelectric materials-to-accelerator co-design. It keeps one React UI and moves scientific computation to a shared Rust core incrementally, with native CLI/local service support. Each replacement must qualify before switching; Rust is not required for today's builds. See [ADR 0006: Rust scientific core](./docs/internals/adr/0006-rust-scientific-core.md), [ADR 0007: browser-first delivery](./docs/internals/adr/0007-browser-first-delivery.md) and [ADR 0008: scientific evidence](./docs/internals/adr/0008-scientific-evidence.md).
 
 ## Validation and development
 
