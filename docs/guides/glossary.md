@@ -86,3 +86,37 @@ Duration data remains stored without refresh. HZO FeFETs: >10 years at 85°C (in
 
 ### Write Energy
 Energy per bit for programming memory state. FeCIM: ~1-10 fJ/bit (ferroelectric switching). NAND flash: ~100 fJ/bit. Lower energy from smaller capacitance and voltage scaling (BEOL integration).
+
+---
+
+## Scientific evidence and migration
+
+### Scientific reference
+The designated implementation or result used as the baseline for a scientific software comparison, with its version, inputs, and conditions recorded. A reference can be a simulation; being the baseline does not make it experimental ground truth.
+
+### Candidate backend
+An implementation under evaluation against a scientific reference for a possible replacement. A comparison run, even one that matches the reference, does not make the candidate the deployed backend or qualify it for release.
+
+### Exact sample parity
+The compared implementations produce identical sample values in the same order for the same inputs, settings, and sampling conditions. Agreement only after rounding or within a tolerance is not exact sample parity. The result applies to the samples tested.
+
+### Report-byte parity
+The complete serialized reports for the same run conditions match byte for byte. Comparing parsed values or ignoring changed fields is not report-byte parity. Exact sample parity alone does not guarantee identical report bytes.
+
+### Calibration
+Estimating or adjusting model parameters against identified measurement data under stated conditions. Calibrated parameters are fitted, not directly measured; agreement on the data used to fit them is not independent validation.
+
+### Provenance
+The record of where a value or artifact came from and how it was obtained: its source, conditions, and any inputs, transformations, or tool versions needed to trace it.
+
+### Value origin and review status
+- **Measured:** observed in a physical experiment, with the measurement source and conditions recorded.
+- **Fitted:** estimated by adjusting a model to match specified data.
+- **Derived:** calculated from other values; record the inputs and method, even if the inputs were measured.
+- **Assumed:** chosen as an input or default rather than established by measurement or calculation.
+- **Synthetic:** generated as artificial data, for example as a test fixture rather than a device observation.
+
+**Unverified** is a review status, not an origin. It means the reported origin or supporting evidence has not been confirmed. An assumed value stays assumed even when two programs agree on it.
+
+### Experimental evidence
+Observations from a physical experiment with traceable measurements and conditions can support an experimental claim. Do not call simulation outputs, synthetic fixtures, defaults, or software parity results experimental evidence. A fitted or derived value can be informed by measurements, but is not itself a direct measurement. See [Validation and evidence](../modules/doc-viewer/validation-and-evidence.md) for what the project's checks establish.
