@@ -305,11 +305,13 @@ timeout 15 curl --noproxy '*' -fsS --max-time 10 "http://127.0.0.1:${AUTOWORK_PO
    With no project open, Tab from the alert to **Import study byte bundle**
    and repeat with the three files in
    `workbench/moduleapi/research/example`. These are study inputs, not results.
-5. Validate the imported configuration as in step 3. Follow **Continue to
-   Experiment**; check “No execution started”. Activate **Run study**. Wait
-   for “Execution succeeded: 8 of 8 points committed; 0 reused, 0 failed, 0
-   cancelled.” Follow **View study results**, count eight data rows, then
-   Ctrl+R. Check “No study is open.” and no rows. Close the tab. Type `quit`
+5. Validate the imported configuration as in step 3. From **Validate
+   configuration**, Shift+Tab to **Continue to Experiment** and press Enter.
+   Check “No execution started”. Activate **Run study**. Wait for “Execution
+   succeeded: 8 of 8 points committed; 0 reused, 0 failed, 0 cancelled.”
+   Shift+Tab until **View study results** has focus and press Enter. Both
+   links precede their buttons. Count eight data rows, then press Ctrl+R.
+   Check “No study is open.” and no rows. Close the tab. Type `quit`
    and Enter at the first terminal to stop preview and remove its copy
    (30-minute session limit). Compare the original hashes with the preflight
    values.
@@ -424,6 +426,22 @@ performance evidence. **NOT RUN** here: actual Orca speech and focus,
 controlled in-flight work, responsiveness/progress and cancellation, maximum
 capacity or parity qualification, other module calculations and task 17
 (results-bundle import). The original criteria and human gate still apply.
+
+**2027-01-01 rebuild after integrating `ee1756cd`:** On candidate
+`d1ef158942df9f01c891f4d0c29cb231898aeda1`, Firefox 150.0.2 and Chromium
+headless shell 148.0.7778.96 repeated the startup and admission checks above
+(31 static reads each). The same HTML fallback, two alerts, explicit reset,
+eight rows and empty reload were observed. UI, index, YAML hashes and module
+sizes were unchanged. The Go build changed; use the fresh manifest, not the
+historical Research digest. The restored tree again matched the original.
+
+```text
+candidate  f6bbfae8ca70b84420373425897df27bb3f2f228efd8d239607388e2b0291581
+missing    af9242100c86d0cfc831f2182474f1408f7277a18ad9e8458180dad6a3131da8
+manifest   10e0e21da01d8bea098d87ce85526356d63e9bc97a1b92764dc484059b4f5606
+Go build   620b8307653cf1763c40bbc4487ba227f0ce0f310d76c3564d88fcec8b403191
+research   34f851aa5e648de3924a5c2c4772606ca05f20430bd28584fae895aa213c69f0
+```
 
 ## 2027-01-01 — local setup for tasks 4 and 11–13 (NOT RUN)
 
