@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Hosted comparison control — test only</title>
+<h1>Hosted comparison control — test only</h1>
+<p>Open the example in the other tab. Arm before comparing one run. Wait for Held before navigating. Release within two minutes.</p>
+<button id="arm">Arm</button>
+<button id="release" disabled>Release</button>
+<p role="status" id="state">Ready</p>
+<p>Invalid or missing status? Discard this trial. Reload both tabs and start again.</p>
+<script type="module">
+  const channel = new BroadcastChannel(__ORCA_CHANNEL__);
+  const arm = document.querySelector('#arm');
+  const release = document.querySelector('#release');
+  const state = document.querySelector('#state');
+  let id, timer;
+
+  function show(text, timeout) {
+    clearTimeout(timer);
+    state.textContent = text;
+    arm.disabled = !!timeout;
+    release.disabled = text !== 'Held';
+    if (timeout) timer = setTimeout(() => {
+      abandon();
+      show('Invalid');
+    }, timeout);
+    else id = undefined;
+  }
+  function abandon() {
+    if (id) channel.postMessage({ type: 'release', id, invalid: true });
+  }
+  window.addEventListener('pagehide', abandon);
+  arm.onclick = () => {
+    id = crypto.getRandomValues(new Uint32Array(4)).join('-');
+    show('Arming', 5000);
+    channel.postMessage({ type: 'arm', id });
+  };
+  release.onclick = () => {
+    show('Releasing', 5000);
+    channel.postMessage({ type: 'release', id });
+  };
+  channel.onmessage = ({ data }) => {
+    if (!id || id !== data.id) return;
+    if (data.type === 'arm' && data.armed) show('Armed', 125000);
+    if (data.type === 'held') show('Held', 125000);
+    if (data.type === 'settled') show(data.invalid ? 'Invalid' : 'Settled');
+  };
+</script>
+</html>
