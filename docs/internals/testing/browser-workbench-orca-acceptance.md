@@ -1,6 +1,6 @@
 # Accessible browser workbench — Orca manual acceptance gate
 
-Status: NOT RUN. This is the tracked manual Orca script for [issue 30](https://github.com/TrebuchetDynamics/fecim-lattice-tools/issues/30). It was restored on 2026-12-03 from commit `8f5c9dad^`, path `docs/internals/superpowers/specs/2026-10-25-accessible-browser-workbench-orca-acceptance.md`. That folder is now ignored private planning. Only this header, the next paragraph's link and the final "Known mismatches" section are new. The text below was written before the browser workbench existed, so it uses future tense. Fixtures for local tasks 7 to 9 now exist in [workbench/server/testdata/orca/README.md](../../../workbench/server/testdata/orca/README.md). Record results in a separate result file, not here. HYS-1 is in [react-hysteresis-orca.md](react-hysteresis-orca.md).
+Status: NOT RUN. This is the tracked manual Orca script for [issue 30](https://github.com/TrebuchetDynamics/fecim-lattice-tools/issues/30). It was restored on 2026-12-03 from commit `8f5c9dad^`, path `docs/internals/superpowers/specs/2026-10-25-accessible-browser-workbench-orca-acceptance.md`. That folder is now ignored private planning. Only this header, the next paragraph's link and the final "Known mismatches" section are new. The text below was written before the browser workbench existed, so it uses future tense. For local tasks 5–6 use the separate [Configuration setup](../../../workbench/server/testdata/orca/README.md#local-configuration-for-tasks-5-and-6). Fixtures for local tasks 7 to 9 now exist in [workbench/server/testdata/orca/README.md](../../../workbench/server/testdata/orca/README.md). Record results in a separate result file, not here. HYS-1 is in [react-hysteresis-orca.md](react-hysteresis-orca.md).
 
 Related owner: approved design direction and decision register, `docs/internals/superpowers/specs/2026-10-25-accessible-browser-workbench-design.md` in commit `8f5c9dad^`. It is not tracked now. Update both documents together when the interaction contract changes. These scripts implement decisions BW-07 through BW-14; they do not reopen them.
 
@@ -345,8 +345,8 @@ A read-only source review compared each task with the current app. The tasks abo
 - Task 2: no supported way to delay a response, so the late-response step is NOT RUN.
 - Task 3: Create has only a "Project name" field, so there is no configured starter sweep. Fields show label, value and unit, with no help, citations or input hashes. The error heading is "Action failed", not "Save failed". The server returns one issue per failed save, so an error count of 2 is not possible. The point count comes from "Validate configuration".
 - Task 4: no presentation fixture. Run details are raw JSON in a pre element. No field help.
-- Task 5: no YAML fixture. There is no "unchanged" outcome; every save says "Saved" and the document name. Saves are per document.
-- Task 6: no conflict helper. The conflict view is the alert "Configuration conflict", with "Reload and discard my edits" and "Reapply reviewed edits".
+- Task 5: no YAML fixture. There is no "unchanged" outcome; every save says "Saved" and the document name. Saves are per document. **2027-01-01 update:** the Configuration setup now supplies the YAML and byte checks. Both no-ops and the edit show “Saved project.yaml”; repeated identical status text is not a distinct unchanged announcement or byte proof.
+- Task 6: no conflict helper. The conflict view is the alert "Configuration conflict", with "Reload and discard my edits" and "Reapply reviewed edits". **2027-01-01 update:** the Configuration setup now supplies serialized external edits. A stale empty save has no field list. For an omitted name the API marks the field unavailable, but the alert renders “on disk Literal editor text; no unit conversion or automatic merge” instead of identifying unavailability. Record this gap; do not credit the API text as speech. Human acceptance remains NOT RUN.
 - Task 7: running progress speaks only the state word, with no counts. The start message is "Experiment started" with no total or worker count. The UI polls; it does not use SSE. After a reload, use "Discover active executions".
 - Task 8: the final text starts "Execution cancelled", not "Experiment cancelled". The content is equivalent.
 - Task 9: success text starts "Execution succeeded" and has the counts. Systemic and report failures give no reason (`workbench/moduleapi/terminal.go`). After a reload, the UI asks only for active jobs, so a finished job's status cannot be read.
@@ -374,3 +374,54 @@ The listener contract checks delivery of the real 400; the separate Playwright
 focus/alert check delays a response privately, not for a human tester. Task 2
 criteria are unchanged. Hosted delay is not supplied. Actual Orca speech and
 focus remain **NOT RUN**.
+
+## 2027-01-01 — local setup for tasks 4 and 11–13 (NOT RUN)
+
+These setup notes update fixture availability only. Keep the original required
+content and failure criteria above. Use the [tagged local fixture launch](../../../workbench/server/testdata/orca/README.md#interactive-launch),
+[fixed run key and keyboard checks](../../../workbench/server/testdata/orca/README.md#fixed-run-key)
+and [expected.json](../../../workbench/server/testdata/orca/expected.json)
+(`scenarios.results-review`, revision `results-review-v1`, and
+`run_ids.results-review`). Numbers below are sweep indices into that exact ID
+list, **not** positions on a page. This is invented data, not scientific evidence.
+
+In Projects, enter `results-review` under **Relative project path** in the granted
+root. **Open project** → **Experiment** → **Workers** `1` → **Run study**.
+In the terminal check `status` for held index 0, then `release results-review`.
+Wait for succeeded/complete: 8 committed, 7 successful, 1 failed (7, no metrics),
+6 feasible (0–5), 1 infeasible (6), 1 Pareto (0). Run `status` to save identity
+evidence. Use **Reconnect authoritative state** if polling stops; for a fresh
+generation `reset`, `renew`, sign in and repeat. Never record the launch link.
+
+- **11:** **View study results** → **Page size** 2, **Sort runs** `energy_pj`,
+  **Descending** off, **Filter runs** `all` → **Apply query**. With **Next runs**
+  and **Previous runs**, expect `[1,0] [2,3] [4,5] [6,7]`. Both zeros keep ID
+  order (`27278163…` before `af46f19b…`) even descending: `[6,5] [4,3] [2,1]
+  [0,7]`. Restore ascending; `feasible` gives the first three pages, `failed`
+  only 7. For empty, separately run `success` with `release success` and apply
+  `failed`: page 1 of 1, 0 results. No infeasible filter or background refresh.
+- **4:** Under `all`, read 0's `15 µC/cm²`, `1e-12 A`, `0 pJ` and `2000 Ω`
+  (`simulation-default`). Open **Assumptions** for `latency_delta_ns`: synthetic
+  latency minus 20 ns gives `-10 ns` (`derived`). Go Display `2000 Ω` has
+  Speakable `2000 ohms`, not the required plus-3 formulation. On 2, `2e+20 Ω`
+  gives `2 times 10 to the plus 20 ohms`. Go does not round or force exponents.
+  `marker` retains `9 widgets` but says `Not available: Unsupported metric unit
+  "widgets"`. Record actual speech, including any duplicated reasons. Run details
+  remain raw JSON; no field help, conflict or rounded-value case is provided here.
+- **12:** Select 0, **Compare metrics** → `Select two to four distinct stored run IDs`.
+  **Dismiss error**, add 2 on page 2 and apply `pareto` to hide it. Compare: both
+  IDs remain; `probe` (2 V versus 3 mV) says `Metric units do not match`. Restore
+  `all`, add 4 and 7 from pages 3 and 4. Compare `current` on 2 (`Metric was not
+  produced`) versus 7 (`Run did not succeed`). Try 6 as a fifth; expect refusal
+  without replacement. Use **Remove** plus the ID in **Selected runs**. The UI
+  lists IDs but does not give a selected count; test focus and speech separately.
+- **13:** Check the plot caption on different pages: `all` 7/8 plotted, 1 omitted;
+  `feasible` 6/6, none omitted; `failed` 0/1, 1 omitted. The omission is 7
+  (`22de9d01…`), `Energy or latency is unavailable for this run`. That ID/reason
+  is in analysis JSON, not the caption. The UI shows Energy / Latency and
+  `all-filtered-runs`, not units (pJ/ns), extrema, Pareto/feasibility findings or
+  mirrored selection text. SVG colour and size cannot substitute for speech.
+
+Go Display/Speakable and API facts are not what a tester necessarily hears.
+Missing UI content is not waived. Human Firefox/Linux/Orca checks and hosted
+cases remain **NOT RUN**; record real observations separately per profile.
