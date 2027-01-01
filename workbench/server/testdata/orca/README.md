@@ -1,10 +1,10 @@
 # Controlled local Orca fixtures (test-only)
 
 These **invented synthetic values are not physics validation, device measurements,
-or a human Orca PASS**. This fixture supplies local manual tasks 7–9 from the
+or a human Orca PASS**. This fixture supplies local setups for tasks 4, 7–9 and 11–13 from the
 [Orca acceptance script](../../../../docs/internals/testing/browser-workbench-orca-acceptance.md)
 and the local Worker failure for [HYS-1 step 15](../../../../docs/internals/testing/react-hysteresis-orca.md#steps).
-It does not supply presentation/edit/conflict/study-restart/multipage/hosted-Worker/import
+It does not supply rounded-value/edit/conflict/study-restart/hosted-Worker/import
 fixtures. Unprovided setups and actual Firefox/Linux/Orca, HYS and installed-tool
 acceptance remain **NOT RUN**. No production endpoint, flag, schema or default
 science changes. All three Go files are excluded unless `orca_fixture` is set.
@@ -86,7 +86,7 @@ env CGO_ENABLED=1 go test -c -tags=orca_fixture -o "$TMPDIR/orca-fixture.test" .
 ```
 
 The root must be absolute, existing, empty and disposable. The harness generates
-six scenario projects under `generation-1/granted/` and a separate
+seven scenario projects under `generation-1/granted/` and a separate
 `outside-ungranted/` directory which is **not** in the grant. Open the printed
 single-use launch link in Firefox. For HYS-1, go directly to [the Worker check](#hys-1-step-15-local-worker) instead of opening a project.
 For study tasks, navigate to Projects and open the named synthetic scenario from the granted root. Run with **one worker** (the harness
@@ -144,9 +144,9 @@ independently SHA-256 calculated from the canonical schema-1 identity JSON
 (design, seed, model/evaluator versions, `inputs:null` for the empty input set),
 not collected from a run.
 
-Energy is `i+1 pJ`, latency `i+10 ns`, area is `(i+1)*100 um2` for indices 0–5,
+For the original six scenarios, energy is `i+1 pJ`, latency `i+10 ns`, area is `(i+1)*100 um2` for indices 0–5,
 then `6000` and `7000 um2`. Both objectives minimize; area must be `<=5000 um2`.
-Thus indices 0–5 are feasible and only index 0 is Pareto. Every successful metric
+Thus indices 0–5 are feasible and only index 0 is Pareto. Every original successful metric
 has model `SYNTHETIC ORCA FIXTURE v1`, evidence `simulation-default` and assumption
 `Invented acceptance values; not physics or measurements`.
 
@@ -158,11 +158,114 @@ has model `SYNTHETIC ORCA FIXTURE v1`, evidence `simulation-default` and assumpt
 | `completion-wins` | `release completion-wins`, wait for succeeded/complete before requesting cancel. The terminal success remains, without a cancellation request. This is the deterministic completion-first ordering; `cancel-resume` is the cancellation-first ordering. |
 | `systemic-failure` | `release systemic-failure`: evaluator errors at index 3; failed/partial with three genuine records, 3 feasible, 1 Pareto, **zero** scientific failures/cancelled points. |
 | `report-failure` | `release report-failure`: all eight commits finish, then the injected writer puts a regular file at `reports` and invokes the actual `report.GenerateRoot`, whose directory creation fails. Job failed but results complete: 8 successful, 6 feasible, 1 Pareto, 0 failed. No report JSON is fabricated. Reset for a fresh writer scenario. |
+| `results-review` | `release results-review`: same terminal counts as `design-failure`, with tied zero energy and extra non-objective metrics. See the [fixed run key](#fixed-run-key). |
 
 These scenarios use real auth, rooted commits/integrity checks, reuse,
 reconciliation, report generation/failure, SSE and production terminal job
 projection. They never construct replacement Job snapshots. Unresolved work is
 not relabeled as a failed design point.
+
+## Local Results review: tasks 4 and 11–13
+
+Use the [interactive launch](#interactive-launch) above. In **Projects**, choose
+**Granted project root**, enter `results-review` in **Relative project path**
+(not `generation-1/granted/results-review`), then **Open project**. In **Study
+steps → Experiment**, set **Workers** to `1` and activate **Run study**. In the
+fixture terminal, `status` should show index 0 held. Enter `release results-review`.
+Wait for **Execution succeeded** and **Results complete**: 8 committed, 0 reused
+on a fresh generation, 7 successful, 1 failed, 6 feasible, 1 infeasible, 0
+unusable, 1 Pareto, 0 cancelled. Use `status` again to bind the evidence, then
+**View study results**. If polling stops, use **Reconnect authoritative state**.
+For a clean retry, `reset`, `renew`, sign in again and reopen the relative path;
+a second Run in the same generation may reuse commits.
+
+### Fixed run key
+
+Use `scenarios.results-review` (`results-review-v1`) and
+`run_ids.results-review` in [expected.json](expected.json), **not** the shared
+`records`. To reproduce the IDs without running the evaluator, hash the UTF-8
+bytes of this compact JSON (index 0, no newline) with SHA-256. For indices 1–7,
+substitute only `conductance_levels`, `rows`, `adc_bits` in the sweep order above
+and `seed` = 17 + index. Preserve key order, decimal spelling and `inputs:null`.
+
+```json
+{"schema_version":1,"model_version":"orca-fixture-v1-results-review","design":{"schema_version":1,"device":{"material":"HZO","conductance_levels":16,"g_min_s":0.000001,"g_max_s":0.00003},"array":{"rows":32,"cols":32,"read_voltage_v":0.2},"circuit":{"adc_bits":4,"dac_bits":4,"tia_gain_ohm":10000,"tech_node":"65nm"}},"seed":17,"evaluator_version":"fecim-system-v1","inputs":null}
+```
+
+Indices below are **sweep indices**, not row positions. Both objectives still
+minimize; the area constraint is unchanged. Only 0 is Pareto: it beats 1 on
+latency despite their energy tie. Index 7 is a committed `synthetic-domain`
+failure **without metrics**, not an infeasible success or a zero.
+
+| Index | Run ID | Energy (pJ) | Latency (ns) | Area (µm²) | Result |
+| --- | --- | ---: | ---: | ---: | --- |
+| 0 | `af46f19b882e50fbdce37f842036c7dc30c3fe5d6090d3c6d1bb3d0dd355e499` | 0 | 10 | 100 | feasible, Pareto |
+| 1 | `27278163aac24902e06b52f24bf378eebcc71922430765158b41459713e52371` | 0 | 11 | 200 | feasible |
+| 2 | `31d9dfa8fbb9d2201f6e065c232a62583d97b563c7cd95adc99d2d676837425c` | 3 | 12 | 300 | feasible |
+| 3 | `c6e9a09b4e99dc00fed6fbea3e4b85e1763d7d83251486a1ef1895e5d0d4ab99` | 4 | 13 | 400 | feasible |
+| 4 | `f301cbc53aa72ec5997aecd7e00f60bcf1e958790f9703007825f7c1b790ca99` | 5 | 14 | 500 | feasible |
+| 5 | `8eae8e0ac5ad33bb4f117304e0852706c1f30b2246b2c6678037eb46c295c535` | 6 | 15 | 600 | feasible |
+| 6 | `db7a82fa436acb8458c2f9ae99ad91bf369de8f18c4bd0c1080d49faf8c04b37` | 7 | 16 | 6000 | infeasible |
+| 7 | `22de9d0101a006af0b2ed96ddb201ae4c02a4528ea4bcb510b6bf4a38a1074a5` | — | — | — | failed |
+
+### Keyboard checks
+
+- **11 — table.** Set **Filter runs** `all`, **Sort runs** `energy_pj`,
+  **Descending** unchecked, **Page size** `2`, then **Apply query**. Check the
+  caption and use **Next runs** / **Previous runs**: pages 1–4 are `[1,0]`,
+  `[2,3]`, `[4,5]`, `[6,7]`. Check **Descending**, apply again: `[6,5]`,
+  `[4,3]`, `[2,1]`, `[0,7]`. The zeros stay in ascending ID order even across
+  pages; unavailable sorts last. Restore ascending. Apply `feasible` for the
+  first three ascending pages (6), `failed` for `[7]`, `pareto` for `[0]`.
+  There is no infeasible filter; inspect 6 under `all`. For empty results, open
+  `success` separately, **Run study**, `release success`, wait for completion,
+  then apply `failed` with the same sort and size: page 1 of 1, 0 results.
+- **4 — values.** Return to `results-review`, `all`, ascending. Read headers,
+  **Evidence**, **Assumptions** and the run-ID button's raw **Run details and
+  provenance**. The model and synthetic assumption above apply throughout.
+  All metrics are `simulation-default` except `latency_delta_ns` (`derived`):
+  `latency_delta_ns = latency_ns - 20 ns (fixed synthetic reference)`, giving
+  −10 through −4 ns for 0–6. Other extras are constant on successes except as
+  noted below. These are Go strings, **not recorded speech**.
+
+  | Metric / index | Go Display | Go Speakable |
+  | --- | --- | --- |
+  | `energy_pj` 0, 1 | `0 pJ` | `0 picojoules` |
+  | `polarization` | `15 µC/cm²` | `15 microcoulombs per square centimeter` |
+  | `current` except 2 | `1e-12 A` | `1 times 10 to the minus 12 amperes` |
+  | `resistance` except 2 | `2000 Ω` | `2000 ohms` |
+  | `resistance` 2 | `2e+20 Ω` | `2 times 10 to the plus 20 ohms` |
+  | `latency_delta_ns` 0 | `-10 ns` | `minus 10 nanoseconds` |
+  | `latency_delta_ns` 2 | `-8 ns` | `minus 8 nanoseconds` |
+  | `latency_delta_ns` 4 | `-6 ns` | `minus 6 nanoseconds` |
+  | `probe` except 2 / at 2 | `2 V` / `3 mV` | `2 volts` / `3 millivolts` |
+
+  Unavailable cells display `Not available`; Speakable adds `: ` and the reason.
+  Compare `current` on 2 (`Metric was not produced`) and 7 (`Run did not succeed`),
+  both without a raw metric, with `marker` on successes (raw `9 widgets`,
+  `Unsupported metric unit "widgets"`, evidence retained). Go does not round or
+  force `2e+3 Ω` for `2e3 Ω`. The plus-20 example exercises a positive exponent;
+  it does not waive task 4's plus-3 or approximation requirements.
+- **12 — comparison.** Check **Select run** for 0 on page 1, then **Compare
+  metrics**. Expect **Action failed**: `Select two to four distinct stored run IDs`.
+  **Dismiss error**, add 2 on page 2, apply `pareto` to hide 2 and compare again.
+  Both IDs remain in **Selected runs** and as columns. `probe` says `Metric units
+  do not match`; the original values remain in the run table, not converted or
+  zeroed. Restore `all`, add 4 and 7 on pages 3 and 4, compare in order 0,2,4,7.
+  Try 6 as a fifth: `A fifth run was refused; the first four remain selected.`
+  Use **Remove** followed by the ID in the summary before replacing a selection.
+- **13 — plot.** With size 2, change pages and check **Result plot** still covers
+  `all-filtered-runs`: `all` plots 7 of 8, omitting only index 7; `feasible` plots
+  6 of 6, omits none; `failed` plots 0 of 1, omitting index 7. The analysis JSON gives
+  `Energy or latency is unavailable for this run` for omitted index 7. The
+  failed-only figure says `No filtered runs have comparable finite energy and latency`.
+  Energy (pJ) / Latency (ns) bounds are 0–7 / 10–16 for `all`, 0–6 / 10–15 for
+  `feasible`. Use the table for exact values. The caption gives counts, not the
+  omitted ID/reason, units, extrema, findings or mirrored selection text.
+
+No background Results refresh, spoken selection count, rounded fixture or hosted
+counterpart is supplied. Check actual speech, focus and missing content against
+the original manual criteria; never count engineering expectations as a PASS.
 
 ## Runtime identity and evidence
 

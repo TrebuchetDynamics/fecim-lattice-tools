@@ -34,7 +34,7 @@ import (
 	"fecim-lattice-tools/workbench/study"
 )
 
-var orcaScenarios = []string{"success", "design-failure", "cancel-resume", "completion-wins", "systemic-failure", "report-failure"}
+var orcaScenarios = []string{"success", "design-failure", "cancel-resume", "completion-wins", "systemic-failure", "report-failure", "results-review"}
 
 type orcaExpectedRecord struct {
 	Index    int     `json:"index"`
@@ -44,13 +44,26 @@ type orcaExpectedRecord struct {
 	Feasible bool    `json:"feasible"`
 	Pareto   bool    `json:"pareto"`
 }
+type orcaExpectedCell struct {
+	Index     int                 `json:"index"`
+	Name      string              `json:"name"`
+	Value     float64             `json:"value"`
+	Unit      string              `json:"unit"`
+	Evidence  experiment.Evidence `json:"evidence"`
+	Display   string              `json:"display"`
+	Speakable string              `json:"speakable"`
+	Reason    string              `json:"reason"`
+}
 type orcaExpectedScenario struct {
-	State     string         `json:"state"`
-	Completed int            `json:"completed"`
-	Failed    int            `json:"failed"`
-	Cancelled int            `json:"cancelled"`
-	Results   string         `json:"results"`
-	Counts    map[string]int `json:"counts"`
+	Revision  string               `json:"revision"`
+	Records   []orcaExpectedRecord `json:"records"`
+	Cells     []orcaExpectedCell   `json:"cells"`
+	State     string               `json:"state"`
+	Completed int                  `json:"completed"`
+	Failed    int                  `json:"failed"`
+	Cancelled int                  `json:"cancelled"`
+	Results   string               `json:"results"`
+	Counts    map[string]int       `json:"counts"`
 }
 type orcaExpectations struct {
 	Revision  string                          `json:"revision"`
@@ -110,7 +123,7 @@ func (g *orcaGate) evaluate(ctx context.Context, scenario string, d project.Desi
 	if scenario == "systemic-failure" && index == 3 {
 		return experiment.Result{}, errors.New("SYNTHETIC systemic evaluator failure")
 	}
-	if scenario == "design-failure" && index == 7 {
+	if (scenario == "design-failure" || scenario == "results-review") && index == 7 {
 		return experiment.Result{Status: experiment.StatusFailed, Failure: &experiment.Failure{Kind: "synthetic-domain", Message: "SYNTHETIC intentional design-point failure"}}, nil
 	}
 	// Independently defined arithmetic, not read from the expected-value manifest.
@@ -118,9 +131,25 @@ func (g *orcaGate) evaluate(ctx context.Context, scenario string, d project.Desi
 	if index >= 6 {
 		area = float64(index * 1000)
 	}
-	metrics := []experiment.Metric{}
-	for i, name := range []string{"energy_pj", "latency_ns", "area_um2"} {
-		metrics = append(metrics, experiment.Metric{Name: name, Value: []float64{float64(index + 1), float64(index + 10), area}[i], Unit: []string{"pJ", "ns", "um2"}[i], Model: "SYNTHETIC ORCA FIXTURE v1", Assumptions: []string{"Invented acceptance values; not physics or measurements"}, Evidence: experiment.EvidenceDefault})
+	metric := func(name string, value float64, unit string) experiment.Metric {
+		return experiment.Metric{Name: name, Value: value, Unit: unit, Model: "SYNTHETIC ORCA FIXTURE v1", Assumptions: []string{"Invented acceptance values; not physics or measurements"}, Evidence: experiment.EvidenceDefault}
+	}
+	energy, latency := float64(index+1), float64(index+10)
+	if scenario == "results-review" && index < 2 {
+		energy = 0
+	}
+	metrics := []experiment.Metric{metric("energy_pj", energy, "pJ"), metric("latency_ns", latency, "ns"), metric("area_um2", area, "um2")}
+	if scenario == "results-review" {
+		delta := metric("latency_delta_ns", latency-20, "ns")
+		delta.Evidence = experiment.EvidenceDerived
+		delta.Assumptions = append(delta.Assumptions, "latency_delta_ns = latency_ns - 20 ns (fixed synthetic reference)")
+		metrics = append(metrics, delta, metric("polarization", 15, "µC/cm²"), metric("marker", 9, "widgets"))
+		if index == 2 {
+			// Omit optional current; retain the raw probe in a different supported unit.
+			metrics = append(metrics, metric("resistance", 2e20, "Ω"), metric("probe", 3, "mV"))
+		} else {
+			metrics = append(metrics, metric("resistance", 2e3, "Ω"), metric("probe", 2, "V"), metric("current", 1e-12, "A"))
+		}
 	}
 	return experiment.Result{Status: experiment.StatusSuccess, Metrics: metrics}, nil
 }
