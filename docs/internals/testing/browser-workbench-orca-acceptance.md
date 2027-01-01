@@ -339,3 +339,54 @@ focus remain **NOT RUN**.
 ### 2027-01-01 — Task 16 hosted cancellation setup correction
 
 The [test-only Research checkpoint](#2027-01-01--task-16-hosted-research-cancellation-only-test-only) supplies only the in-flight cancellation and ephemeral-state exercise. The Experiment list exposes counts, but the running live message can remain “Experiment started” rather than announcing count progress. Both browsers also displayed the previous “Execution cancelled” below “No execution started” after close and reopen. That stale text is not a new outcome. Report missing required content as a failure; reading the list does not substitute for an announcement. Record unsupported steps as NOT RUN. This does not supply hard-restart, startup-failure or cap fixtures, or establish performance, numerical parity or unmodified-build acceptance. All original criteria stand. Actual Orca speech and focus remain **NOT RUN**.
+
+## 2027-01-01 — local setup for tasks 4 and 11–13 (NOT RUN)
+
+These setup notes update fixture availability only. Keep the original required
+content and failure criteria above. Use the [tagged local fixture launch](../../../workbench/server/testdata/orca/README.md#interactive-launch),
+[fixed run key and keyboard checks](../../../workbench/server/testdata/orca/README.md#fixed-run-key)
+and [expected.json](../../../workbench/server/testdata/orca/expected.json)
+(`scenarios.results-review`, revision `results-review-v1`, and
+`run_ids.results-review`). Numbers below are sweep indices into that exact ID
+list, **not** positions on a page. This is invented data, not scientific evidence.
+
+In Projects, enter `results-review` under **Relative project path** in the granted
+root. **Open project** → **Experiment** → **Workers** `1` → **Run study**.
+In the terminal check `status` for held index 0, then `release results-review`.
+Wait for succeeded/complete: 8 committed, 7 successful, 1 failed (7, no metrics),
+6 feasible (0–5), 1 infeasible (6), 1 Pareto (0). Run `status` to save identity
+evidence. Use **Reconnect authoritative state** if polling stops; for a fresh
+generation `reset`, `renew`, sign in and repeat. Never record the launch link.
+
+- **11:** **View study results** → **Page size** 2, **Sort runs** `energy_pj`,
+  **Descending** off, **Filter runs** `all` → **Apply query**. With **Next runs**
+  and **Previous runs**, expect `[1,0] [2,3] [4,5] [6,7]`. Both zeros keep ID
+  order (`27278163…` before `af46f19b…`) even descending: `[6,5] [4,3] [2,1]
+  [0,7]`. Restore ascending; `feasible` gives the first three pages, `failed`
+  only 7. For empty, separately run `success` with `release success` and apply
+  `failed`: page 1 of 1, 0 results. No infeasible filter or background refresh.
+- **4:** Under `all`, read 0's `15 µC/cm²`, `1e-12 A`, `0 pJ` and `2000 Ω`
+  (`simulation-default`). Open **Assumptions** for `latency_delta_ns`: synthetic
+  latency minus 20 ns gives `-10 ns` (`derived`). Go Display `2000 Ω` has
+  Speakable `2000 ohms`, not the required plus-3 formulation. On 2, `2e+20 Ω`
+  gives `2 times 10 to the plus 20 ohms`. Go does not round or force exponents.
+  `marker` retains `9 widgets` but says `Not available: Unsupported metric unit
+  "widgets"`. Record actual speech, including any duplicated reasons. Run details
+  remain raw JSON; no field help, conflict or rounded-value case is provided here.
+- **12:** Select 0, **Compare metrics** → `Select two to four distinct stored run IDs`.
+  **Dismiss error**, add 2 on page 2 and apply `pareto` to hide it. Compare: both
+  IDs remain; `probe` (2 V versus 3 mV) says `Metric units do not match`. Restore
+  `all`, add 4 and 7 from pages 3 and 4. Compare `current` on 2 (`Metric was not
+  produced`) versus 7 (`Run did not succeed`). Try 6 as a fifth; expect refusal
+  without replacement. Use **Remove** plus the ID in **Selected runs**. The UI
+  lists IDs but does not give a selected count; test focus and speech separately.
+- **13:** Check the plot caption on different pages: `all` 7/8 plotted, 1 omitted;
+  `feasible` 6/6, none omitted; `failed` 0/1, 1 omitted. The omission is 7
+  (`22de9d01…`), `Energy or latency is unavailable for this run`. That ID/reason
+  is in analysis JSON, not the caption. The UI shows Energy / Latency and
+  `all-filtered-runs`, not units (pJ/ns), extrema, Pareto/feasibility findings or
+  mirrored selection text. SVG colour and size cannot substitute for speech.
+
+Go Display/Speakable and API facts are not what a tester necessarily hears.
+Missing UI content is not waived. Human Firefox/Linux/Orca checks and hosted
+cases remain **NOT RUN**; record real observations separately per profile.
