@@ -1,7 +1,8 @@
 # Controlled local Orca fixtures (test-only)
 
 These **invented synthetic values are not physics validation, device measurements,
-or a human Orca PASS**. This fixture supplies local setups for tasks 4, 7–9 and 11–13 from the
+or a human Orca PASS**. This fixture supplies the local delay for task 2 and
+local setups for tasks 4, 7–9 and 11–13 from the
 [Orca acceptance script](../../../../docs/internals/testing/browser-workbench-orca-acceptance.md)
 and the local Worker failure for [HYS-1 step 15](../../../../docs/internals/testing/react-hysteresis-orca.md#steps).
 It does not supply rounded-value/edit/conflict/study-restart/hosted-Worker/import
@@ -63,7 +64,7 @@ env CGO_ENABLED=1 go test ./workbench/study ./workbench/server -count=1
 go list -f '{{.GoFiles}}' ./workbench/study
 go list -f '{{.TestGoFiles}}' ./workbench/server
 # A narrow repeat of actual-assets start/stop and all terminal controls:
-env CGO_ENABLED=1 go test -tags=orca_fixture ./workbench/server -run '^TestOrcaFixtureContract/(real-assets-controls|worker-failure)$' -count=1
+env CGO_ENABLED=1 go test -tags=orca_fixture ./workbench/server -run '^TestOrcaFixtureContract/(real-assets-controls|worker-failure|late-comparison)$' -count=1
 git diff --check
 ```
 
@@ -100,6 +101,8 @@ Terminal commands, each followed by Enter:
 status
 advance success
 release success
+hold-next-comparison
+release-comparison
 advance cancel-resume
 release cancel-resume
 fail-next-worker
@@ -120,6 +123,50 @@ Sign in again with `renew`. Old project bytes and generation identity records ar
 retained, not overwritten. `shutdown` and stdin EOF perform the same settled
 cleanup; neither deletes evidence. Inspect evidence before removing **only your
 own** disposable root and test binary.
+
+## Task 2: late local comparison
+
+Use **Build and bind the candidate** and **Interactive launch** above, not normal
+`serve`. Use one Firefox tab and the same authenticated generation throughout.
+Alt+Tab to the fixture terminal for each command, press Enter, then Alt+Tab back.
+
+1. In **Projects**, activate **Open success** (or enter `success` in **Relative
+   project path** and activate **Open project**). Visit **Configuration**, then
+   **Experiment**. Leave **Workers** at 1 and activate **Run study**. Enter
+   `release success` in the terminal. Wait for **Execution succeeded** and eight
+   completed points. Go to **Results**.
+2. Tab to one **Select run** checkbox and press Space. Confirm **Selected runs**
+   contains exactly one ID. Enter `hold-next-comparison`; expect `comparison armed`.
+   Shift+Tab back to **Compare metrics** and press Enter once.
+3. Enter `status`. Wait for `comparison: held` before leaving Results. If still
+   `armed`, check the selection and whether Compare was activated, then check
+   `status` again. An unarmed comparison instead gives the normal “Select two to
+   four distinct stored run IDs” error; return to Results and repeat step 2 with
+   one selection.
+4. Use the **Configuration** link. Check that its heading receives focus and
+   Orca speaks its name and level once. Enter `release-comparison`; expect
+   `comparison released`. Return to Firefox. Focus must stay on Configuration,
+   not the document body, Results or an alert. Listen for any obsolete Results,
+   “Action failed” or single-selection announcement. Record actual speech and
+   focus separately, including any duplicate heading.
+5. Use Firefox Back (Alt+Left) and Forward (Alt+Right). Check each heading and
+   that the study remains open. Go Back to Results, verify the retained single
+   selection (do not toggle it off), rearm and repeat Compare → held →
+   Configuration → release. Finish with `shutdown` or stdin EOF.
+
+`status` reports `comparison: idle` by default. The terminal arm applies once
+across this listener generation, not to a particular tab. Only a GET of the
+project analysis route with one `compare` run ID and the actual authenticated
+single-selection 400 is held. The handler has finished; other reads and streams
+continue. A second arm says `comparison already armed or held` and never queues.
+Early or duplicate release says `no comparison held` and does not consume an
+unused arm. Client cancellation clears a held response. Reset, shutdown and EOF
+settle any hold and discard unused arms; after reset, renew and start over.
+
+The tagged `TestOrcaFixtureContract/late-comparison` checks real loopback delivery,
+not speech. The separate [Playwright check](../../../../web/test/e2e/workbench.spec.ts)
+uses private route interception to check focus and alerts; it cannot provide a
+human delay. Hosted delay is not covered. Human Orca speech and focus are **NOT RUN**.
 
 ## HYS-1 step 15: local Worker
 

@@ -15,6 +15,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -168,6 +169,104 @@ func (a *orcaAssets) ReadFile(name string) ([]byte, error) {
 	return fs.ReadFile(a.FS, name)
 }
 
+// Each arm belongs to the server snapshot taken at the listener. Only a real
+// single-selection rejection can claim it, after ServeHTTP drops its leases.
+type orcaComparison struct {
+	held, release, done chan struct{}
+}
+
+func (g *orcaComparison) state() string {
+	if g == nil {
+		return "idle"
+	}
+	select {
+	case <-g.held:
+		return "held"
+	default:
+		return "armed"
+	}
+}
+
+func (h *orcaFixture) serveHTTP(w http.ResponseWriter, r *http.Request) {
+	h.mu.RLock()
+	s, g := h.s, h.comparison
+	h.mu.RUnlock()
+	if g.state() != "armed" || !orcaSingleComparison(r) {
+		s.ServeHTTP(w, r)
+		return
+	}
+	rec := httptest.NewRecorder()
+	s.ServeHTTP(rec, r)
+	var problem struct{ Detail string }
+	if rec.Code == 400 && json.Unmarshal(rec.Body.Bytes(), &problem) == nil &&
+		problem.Detail == "Select two to four distinct stored run IDs" && h.claimComparison(g) {
+		defer func() {
+			h.mu.Lock()
+			h.comparison = nil
+			close(g.done)
+			h.mu.Unlock()
+		}()
+		select {
+		case <-r.Context().Done():
+			return
+		case <-g.release:
+		}
+	}
+	// The normal write budget starts at delivery, not during the keyboard task.
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(2 * time.Second))
+	for name, values := range rec.Result().Header {
+		w.Header()[name] = values
+	}
+	w.WriteHeader(rec.Code)
+	_, _ = w.Write(rec.Body.Bytes())
+}
+
+func (h *orcaFixture) claimComparison(g *orcaComparison) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.comparison != g || g.state() != "armed" {
+		return false // reset or another response won the race
+	}
+	close(g.held)
+	return true
+}
+
+func orcaSingleComparison(r *http.Request) bool {
+	if r.Method != "GET" || r.URL.RawPath != "" {
+		return false
+	}
+	project, ok := strings.CutPrefix(r.URL.Path, "/api/v1/projects/")
+	project, analysis := strings.CutSuffix(project, "/analysis")
+	if !ok || !analysis || project == "" || strings.Contains(project, "/") {
+		return false
+	}
+	ids := r.URL.Query()["compare"]
+	return len(ids) == 1 && scientificID(ids[0])
+}
+
+// Terminal commands are serial. A premature release leaves the arm intact;
+// settlement instead discards any unused arm before replacing the server.
+func (h *orcaFixture) releaseComparison(settling bool) string {
+	h.mu.Lock()
+	g := h.comparison
+	if g.state() != "held" {
+		if settling {
+			h.comparison = nil
+		}
+		h.mu.Unlock()
+		return "no comparison held"
+	}
+	close(g.release)
+	h.mu.Unlock()
+	select {
+	case <-g.done:
+		return "comparison released"
+	case <-time.After(5 * time.Second):
+		h.t.Fatal("comparison handler did not settle")
+		return ""
+	}
+}
+
 type orcaFixture struct {
 	t                    *testing.T
 	base, origin, assets string
@@ -175,6 +274,7 @@ type orcaFixture struct {
 	generation           int
 	mu                   sync.RWMutex
 	s                    *Server
+	comparison           *orcaComparison
 	old                  *Server
 	gates                map[string]*orcaGate
 	http                 *http.Server
@@ -251,12 +351,7 @@ func newOrcaFixture(t *testing.T, base, origin, assets string) *orcaFixture {
 		h.close()
 		t.Fatal(err)
 	}
-	h.http = &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h.mu.RLock()
-		s := h.s
-		h.mu.RUnlock()
-		s.ServeHTTP(w, r)
-	}), ReadHeaderTimeout: 5 * time.Second}
+	h.http = &http.Server{Handler: http.HandlerFunc(h.serveHTTP), ReadHeaderTimeout: 5 * time.Second}
 	h.serveDone = make(chan error, 1)
 	go func() { h.serveDone <- h.http.Serve(h.listener) }()
 	return h
@@ -343,6 +438,7 @@ func (h *orcaFixture) settle() {
 	for _, g := range h.gates {
 		g.release()
 	}
+	h.releaseComparison(true)
 	h.s.Close()
 	h.servedAssets.failNextWorker.Store(false)
 	h.old = h.s
@@ -367,7 +463,7 @@ func (h *orcaFixture) close() {
 	}
 }
 
-const orcaCommands = "commands: status | advance SCENARIO | release SCENARIO | fail-next-worker | reset | renew | shutdown"
+const orcaCommands = "commands: status | advance SCENARIO | release SCENARIO | hold-next-comparison | release-comparison | fail-next-worker | reset | renew | shutdown"
 
 func (h *orcaFixture) command(line string) string {
 	fields := strings.Fields(line)
@@ -375,9 +471,31 @@ func (h *orcaFixture) command(line string) string {
 		return ""
 	}
 	switch fields[0] {
+	case "hold-next-comparison":
+		if len(fields) != 1 {
+			return "usage: hold-next-comparison"
+		}
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		if h.comparison != nil {
+			return "comparison already armed or held"
+		}
+		h.comparison = &orcaComparison{held: make(chan struct{}), release: make(chan struct{}), done: make(chan struct{})}
+		return "comparison armed"
+	case "release-comparison":
+		if len(fields) != 1 {
+			return "usage: release-comparison"
+		}
+		return h.releaseComparison(false)
 	case "status":
+		if len(fields) != 1 {
+			return "usage: status"
+		}
 		h.writeIdentity()
-		lines := []string{"identity.json updated (no credentials)"}
+		h.mu.RLock()
+		state := h.comparison.state()
+		h.mu.RUnlock()
+		lines := []string{"identity.json updated (no credentials)", "comparison: " + state}
 		for _, name := range orcaScenarios {
 			g := h.gates[name]
 			g.mu.Lock()
