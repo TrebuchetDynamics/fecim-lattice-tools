@@ -6,6 +6,8 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"reflect"
@@ -162,6 +164,41 @@ func TestOrcaFixtureContract(t *testing.T) {
 			}
 		})
 	}
+	t.Run("worker-failure", func(t *testing.T) {
+		h := newOrcaFixture(t, t.TempDir(), orcaFixtureOrigin(t), orcaFixtureAssets(t))
+		defer h.close()
+		c := h.client(t)
+		const worker = "engine/hysteresis-worker.mjs"
+		checkAsset := func(name string) {
+			t.Helper()
+			res := c.get(t, "/"+name)
+			data, err := io.ReadAll(res.Body)
+			if closeErr := res.Body.Close(); closeErr != nil {
+				t.Fatal(closeErr)
+			}
+			if err != nil || res.StatusCode != 200 || orcaHash(data) != h.manifest.Assets[name] {
+				t.Fatalf("%s: expected original bytes, got HTTP %d, read error %v", name, res.StatusCode, err)
+			}
+		}
+		checkAsset(worker)
+		h.command("fail-next-worker")
+		checkAsset("engine/manifest.json")
+		orcaDecode(t, c.call(t, "GET", "/"+worker, nil, map[string]string{"Sec-Fetch-Site": "cross-site"}), 403, nil)
+		orcaDecode(t, c.get(t, "/"+worker), 503, nil)
+		checkAsset(worker)
+		orcaDecode(t, c.get(t, "/api/v1/roots"), 200, nil)
+
+		// A pending failure belongs only to this generation.
+		h.command("fail-next-worker")
+		h.command("reset")
+		c = h.client(t)
+		checkAsset(worker)
+		h.command("fail-next-worker")
+		h.command("shutdown")
+		if _, err := fs.ReadFile(h.old.assets, worker); err != nil {
+			t.Fatalf("shutdown left Worker failure armed: %v", err)
+		}
+	})
 	t.Run("real-assets-controls", func(t *testing.T) {
 		h := newOrcaFixture(t, t.TempDir(), orcaFixtureOrigin(t), orcaFixtureAssets(t))
 		defer h.close()
