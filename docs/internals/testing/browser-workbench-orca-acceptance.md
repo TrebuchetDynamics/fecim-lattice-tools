@@ -458,6 +458,102 @@ focus/alert check delays a response privately, not for a human tester. Task 2
 criteria are unchanged. Hosted delay is not supplied. Actual Orca speech and
 focus remain **NOT RUN**.
 
+### 2027-01-01 — Task 2 hosted late comparison setup
+
+This supplies **only the delayed hosted transition**, independently of the local
+listener above. It uses the small in-memory example, not an authenticated project.
+The original task, other mismatches and acceptance criteria still apply. Actual
+Firefox/Linux + Orca speech and focus: **NOT RUN**. Keep raw evidence private;
+record human results separately, including unsupported steps as NOT RUN.
+
+**Terminal.** Use a clean isolated Linux checkout with the [pinned web tools and
+installed browsers](../../../web/README.md), Go 1.26.12, Node 24.19.0 and npm
+11.17.0. Reserve `AUTOWORK_PORT_BASE` through `+16` (use your assigned base,
+not someone else's preview). From the root in a dedicated shell:
+
+```sh
+: "${AUTOWORK_PORT_BASE:?export your assigned loopback base first}"
+export AUTOWORK_PORT_BASE
+umask 077
+TMPDIR=$(mktemp -d /tmp/orca.XXXXXXXX) || exit 1
+export TMPDIR
+git rev-parse HEAD
+cd web || exit 1
+timeout 300 npm ci && timeout 300 npm run build:hosted &&
+  timeout 300 node test/orca/hosted-late-comparison.mjs &&
+  timeout 1900 node test/orca/hosted-late-comparison.mjs --serve
+```
+
+Stop on any error. Record `git rev-parse HEAD` and the printed fingerprints.
+The first invocation checks both builds and closes its previews. `--serve`
+prints the **test** Study and Control URLs on `127.0.0.1` at the assigned port.
+It serves only temporary static files, not `dist` or a live API. Never deploy it.
+
+**Keyboard.** Use just two adjacent tabs in one Firefox window/profile. Tab or
+Shift+Tab to the named control, Enter to activate; use Orca to read status in
+its tab (do not depend on announcements from a background tab).
+
+1. Ctrl+L, enter the printed Study URL (`/projects`), Enter. Ctrl+T, enter the
+   Control URL (`/control.html`), Enter. Expect **Ready**. Ctrl+PageUp to Study;
+   Ctrl+PageDown returns to Control.
+2. **Open small example** → **Continue to Configuration** → **Continue to
+   Experiment** → **Run study**. Wait for successful execution. Shift+Tab to
+   **View study results**, Enter. Confirm eight rows. Tab to the first **Select
+   run** checkbox, Space once. Shift+Tab to **Compare metrics**, Enter. Expect
+   the focused **Action failed** alert: `comparison requires 2 to 4 distinct runs`.
+   Tab to **Dismiss error**, Enter. Keep that one selection.
+3. Rehearse on Results: in Control activate **Arm** and confirm **Armed**.
+   In Study activate **Compare metrics**. In Control confirm **Held**. Study
+   should have no new alert yet. Without navigating, activate **Release** in
+   Control. Confirm **Settled**, return to Study and verify the same focused
+   rejection. Dismiss it. A new comparison requires a fresh arm to delay it.
+4. Repeat through **Held**. Return to Study; Shift+Tab from **Compare metrics**
+   to the **Configuration** study-step link and press Enter. Identify the new
+   heading and level. Only now return to Control, confirm **Held**, activate
+   **Release** and wait for **Settled**. Return to Study. Check that focus is
+   still on Configuration, with no obsolete alert, Results speech or repeated
+   heading. Alt+Left should restore Results and the checked run; Alt+Right
+   should restore Configuration. Check headings, focus and actual speech at
+   each transition. Do not queue another study operation while held.
+
+**Reset.** Arm and hold each expire after two minutes. Expiry releases any held
+error normally but marks the trial **Invalid**. On Results dismiss the error
+and arm again. Missing acknowledgements, duplicate controls and reloads are not
+successful trials. If unsure, close the two tabs, reopen both URLs and start at
+step 1: reloading Study discards all in-memory work. Close both tabs when done;
+Ctrl+C in the serving terminal removes the private build (30-minute session
+limit). Remove only the scratch directory created above with `rm -r -- "$TMPDIR"`
+and exit that shell.
+
+**Automated setup evidence, not qualification.** On Ubuntu 24.04, the standalone
+command initially failed (exit 1: no Arm button on the candidate). With the
+fixture it passed. A regression check replaying the spent Arm exchange after
+Study reload initially blocked the next keyboard Arm (exit 1: Invalid instead
+of Armed). Binding Arm to the current Study document fixed it. On the merged
+base `01b72ef9` with Playwright 1.60.0 (exit 0), Firefox 150.0.2 and Chromium 156.0.8078.149 each ran
+one candidate and one fixture journey, eight results each. Checks covered the
+unarmed and released error, zero selections, query and two-run success, one-shot
+and stale/duplicate controls, Configuration DOM focus and absent stale alert,
+history, expiry and reload recovery (Playwright clock advanced for timeouts).
+The `--serve` keyboard sequence was also exercised by Playwright in both engines.
+Only expected same-origin static reads and in-memory blobs were observed;
+Chromium's automatic missing favicon (404) is not an app error. `dist` and
+staged engine file hashes were unchanged.
+
+The private UI waits only at the pinned hosted adapter's single error branch,
+after Worker validation and timer cleanup. **Settled** acknowledges adapter
+rejection, not speech. The preview-specific BroadcastChannel carries trial
+control/status only. The fixture UI hash binds the candidate and gate/control
+templates, excluding the random channel name. SHA-256 for this exercise:
+
+| Identity | Digest |
+| --- | --- |
+| Normal candidate UI | `61edd571b68f8564b8f72903463c865bc745b491d405f9e821097a5acd079967` |
+| Test UI (compiled define and temporary manifest) | `72e4089d44a026f82370e03daa53ab3715483db5a938bb63c2b29a63ed7c2214` |
+| Shared Go core | `620b8307653cf1763c40bbc4487ba227f0ce0f310d76c3564d88fcec8b403191` |
+| Shared research WASM | `34f851aa5e648de3924a5c2c4772606ca05f20430bd28584fae895aa213c69f0` |
+| Shared Worker | `887ddd17b87bd533363c96fcad1c1c033bf79cc097b1daba8c5b04698c36705b` |
+
 ### 2027-01-01 — Task 16 hosted Research setup observations, not acceptance
 
 The December “No Worker ready or error fixtures” note is superseded **only**
