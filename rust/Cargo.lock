@@ -5,3 +5,10 @@ version = 4
 [[package]]
 name = "fecim-hzo"
 version = "0.1.0"
+
+[[package]]
+name = "fecim-hzo-wasm"
+version = "0.1.0"
+dependencies = [
+ "fecim-hzo",
+]

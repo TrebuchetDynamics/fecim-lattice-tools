@@ -147,3 +147,14 @@ pub fn hzo_loop() -> [Sample; 401] {
         }
     })
 }
+
+/// Exact hzo-loop-v1 ASCII trace shared by the native and WASM outputs.
+pub fn trace_tsv(samples: &[Sample; 401]) -> String {
+    use std::fmt::Write;
+    let mut trace = String::from("E_V_m\tP_C_m2\n");
+    for sample in samples {
+        let [e, p] = sample.bits();
+        writeln!(trace, "{e:016x}\t{p:016x}").unwrap();
+    }
+    trace
+}
