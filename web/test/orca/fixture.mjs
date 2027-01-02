@@ -12,12 +12,12 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 
 // Keep even the intermediate Go linker output private inside the fresh 0700 root.
 process.umask(0o077);
 const repo = resolve(import.meta.dirname, "../../..");
-const dist = join(repo, "web/dist");
+const hosted = join(repo, "web/dist");
 const bridge = join(repo, "workbench/moduleapi/research/bridge.go");
 const manifest = "engine/manifest.json";
 const wasm = "engine/research.wasm";
@@ -62,7 +62,7 @@ function regular(file) {
 
 // Snapshot only the flat, public Vite output. No manifest string selects a
 // destination, and no original file (including the two replacements) is opened for writing.
-function snapshot() {
+function snapshot(dist) {
   const files = new Map();
   const allowed = {
     "": /^(index\.html|_redirects|docs-manifest\.json)$/,
@@ -128,46 +128,62 @@ function validate(m, fingerprint, go, files) {
   );
 }
 
-export async function withFixture(check) {
-  const files = snapshot();
-  const before = hashes(files);
-  const original = JSON.parse(files.get(manifest));
+function cancellationOverlay() {
   const source = regular(bridge).toString();
   const overlay = instrument(source);
-  const go =
-    "go" +
-    regular(join(repo, "go.mod"))
-      .toString()
-      .match(/^go (\S+)/m)[1];
-  const env = { ...process.env, GOTOOLCHAIN: go };
-  const options = { cwd: repo, env, timeout: 120_000 };
-  const fingerprint = JSON.parse(
-    execFileSync(process.execPath, ["web/src/build/build.mjs", "--fingerprint"], options),
-  );
-  validate(original, fingerprint, go, files);
-  const stale = structuredClone(original);
-  stale.modules.research.identity.build = "stale";
-  assert.throws(() => validate(stale, fingerprint, go, files), /Stale Research identity/);
-  stale.modules.research = { ...original.modules.research, wasm: "../research.wasm" };
-  assert.throws(() => validate(stale, fingerprint, go, files), /Unexpected Research path/);
-  const corrupt = new Map(files).set(wasm, Buffer.from("wrong"));
-  assert.throws(() => validate(original, fingerprint, go, corrupt), /Digest mismatch: research\.wasm/);
   assert.throws(() => instrument(source + "\n"), /bridge drift/);
   assert.throws(() => instrument(source + source), /ambiguous/);
+  return { prefix: "orca-task16-test-", sources: { [bridge]: overlay } };
+}
 
-  const build = "orca-task16-test-" + sha(fingerprint.build + "\n" + overlay);
+export function privateRoot() {
   const temp = tmpdir();
   assert(
     realpathSync(temp) === temp && !temp.startsWith(repo + "/") && temp !== repo,
     "Use a private TMPDIR outside the checkout",
   );
-  const root = mkdtempSync(join(temp, "orca-task16-test-"));
+  const root = mkdtempSync(join(temp, "orca-research-"));
+  assert(realpathSync(root) === root && (lstatSync(root).mode & 0o777) === 0o700);
+  return root;
+}
+
+export async function withFixture(check, makeOverlay = cancellationOverlay, dist = hosted) {
+  const files = snapshot(dist);
+  const before = hashes(files);
+  const original = JSON.parse(files.get(manifest));
+  const root = privateRoot();
   const cleanup = () => rmSync(root, { recursive: true, force: true });
   process.once("exit", cleanup);
   try {
+    const go = "go" + regular(join(repo, "go.mod")).toString().match(/^go (\S+)/m)[1];
+    const env = { ...process.env, GOTOOLCHAIN: go, TMPDIR: root, GOTMPDIR: root };
+    const options = { cwd: repo, env, timeout: 120_000 };
+    const fingerprint = JSON.parse(execFileSync(process.execPath, ["src/build/build.mjs", "--fingerprint"], {
+      ...options, cwd: join(repo, "web"),
+    }));
+    validate(original, fingerprint, go, files);
+    for (const key of ["UI", "API", "build"]) {
+      const stale = { ...fingerprint, [key]: "stale" };
+      assert.throws(() => validate(original, stale, go, files), /Stale hosted build/);
+    }
+    const stale = structuredClone(original);
+    stale.modules.research.identity.build = "stale";
+    assert.throws(() => validate(stale, fingerprint, go, files), /Stale Research identity/);
+    stale.modules.research = { ...original.modules.research, wasm: "../research.wasm" };
+    assert.throws(() => validate(stale, fingerprint, go, files), /Unexpected Research path/);
+    const corrupt = new Map(files).set(wasm, Buffer.from("wrong"));
+    assert.throws(() => validate(original, fingerprint, go, corrupt), /Digest mismatch: research\.wasm/);
+
+    const { prefix, sources } = makeOverlay(repo, regular);
+    const overlay = Object.values(sources).join("\n");
+    const build = prefix + sha(fingerprint.build + "\n" + overlay);
     const write = (name, bytes) => writeFileSync(join(root, name), bytes, { flag: "wx", mode: 0o600 });
-    write("bridge.go", overlay);
-    write("overlay.json", JSON.stringify({ Replace: { [bridge]: join(root, "bridge.go") } }));
+    const Replace = {};
+    for (const [path, source] of Object.entries(sources)) {
+      write(basename(path), source);
+      Replace[path] = join(root, basename(path));
+    }
+    write("overlay.json", JSON.stringify({ Replace }));
     execFileSync(
       "go",
       [
@@ -224,7 +240,7 @@ export async function withFixture(check) {
   } finally {
     cleanup();
     process.off("exit", cleanup);
-    assert.deepEqual(hashes(snapshot()), before, "Original hosted assets changed");
-    console.log("Original asset hashes unchanged:", sha(JSON.stringify(before)));
+    assert.deepEqual(hashes(snapshot(dist)), before, "Original hosted assets changed");
+    console.log(dist === hosted ? "Original asset hashes unchanged:" : "Rejected copy unchanged:", sha(JSON.stringify(before)));
   }
 }

@@ -1,0 +1,36 @@
+// Appended to the private memory.go only. No oracle or project files are read.
+const syntheticVersion = "synthetic-results-review-v1"
+
+func syntheticEvaluate(_ context.Context, _ project.Design, seed int64) (experiment.Result, error) {
+	i := seed - 17
+	if i < 0 || i > 7 {
+		return experiment.Result{}, errors.New("unexpected synthetic seed")
+	}
+	if i == 7 {
+		return experiment.Result{Status: experiment.StatusFailed, Failure: &experiment.Failure{
+			Kind: "synthetic-domain", Message: "SYNTHETIC intentional design-point failure",
+		}}, nil
+	}
+	metric := func(name string, value float64, unit string) experiment.Metric {
+		return experiment.Metric{
+			Name: name, Value: value, Unit: unit, Model: "SYNTHETIC ORCA FIXTURE v1",
+			Evidence: experiment.EvidenceDefault, Assumptions: []string{"Invented acceptance values; not physics or measurements"},
+		}
+	}
+	latency := float64(10 + i)
+	delta := metric("latency_delta_ns", latency-20, "ns")
+	delta.Evidence = experiment.EvidenceDerived
+	delta.Assumptions = append(delta.Assumptions, "latency_delta_ns = latency_ns - 20 ns (fixed synthetic reference)")
+	metrics := []experiment.Metric{
+		metric("energy_pj", [...]float64{0, 0, 3, 4, 5, 6, 7}[i], "pJ"),
+		metric("latency_ns", latency, "ns"),
+		metric("area_um2", [...]float64{100, 200, 300, 400, 500, 600, 6000}[i], "um2"),
+		delta, metric("polarization", 15, "µC/cm²"), metric("marker", 9, "widgets"),
+	}
+	if i == 2 {
+		metrics = append(metrics, metric("resistance", 2e20, "Ω"), metric("probe", 3, "mV"))
+	} else {
+		metrics = append(metrics, metric("resistance", 2000, "Ω"), metric("probe", 2, "V"), metric("current", 1e-12, "A"))
+	}
+	return experiment.Result{Status: experiment.StatusSuccess, Metrics: metrics}, nil
+}

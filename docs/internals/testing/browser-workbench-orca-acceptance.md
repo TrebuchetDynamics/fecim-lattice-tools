@@ -631,3 +631,188 @@ generation `reset`, `renew`, sign in and repeat. Never record the launch link.
 Go Display/Speakable and API facts are not what a tester necessarily hears.
 Missing UI content is not waived. Human Firefox/Linux/Orca checks and hosted
 cases remain **NOT RUN**; record real observations separately per profile.
+
+## 2027-01-02 — hosted setup for tasks 4 and 11–13 (TEST ONLY)
+
+Use this **invented** study to check the same cases as the local `results-review`
+fixture, not to qualify either build. It is not scientific evidence, a results
+importer, task 17 or the cancellation fixture. The [standalone check](../../../web/test/orca/hosted-results-review.mjs)
+uses [the local reference](../../../workbench/server/testdata/orca/expected.json)
+(`scenarios.results-review`, `results-review-v1`) by sweep index **only for
+assertions**. A [temporary overlay](../../../web/test/orca/results-fixture.mjs)
+changes the example in memory before validation, refuses study imports and uses
+[a synthetic Go evaluator](../../../web/test/orca/results-evaluator.go.tmpl).
+Expansion, analysis, serialization, Worker and UI are real. Only the private
+copy's Research WASM and its manifest build and asset digest change. Never
+publish this copy or use personal files.
+
+### Terminal and reset
+
+From a clean isolated Linux checkout with Go 1.26.12, Node 24.19.0, npm 11.17.0,
+CGO/desktop prerequisites and [preinstalled Playwright engines](../../../web/README.md),
+reserve the assigned `AUTOWORK_PORT_BASE` through `+16` (standalone example:
+`export AUTOWORK_PORT_BASE=20200`). No other preview or local engine. In Bash:
+
+```bash
+(
+  set -eu
+  umask 077
+  : "${AUTOWORK_PORT_BASE:?Set your assigned base}"
+  export AUTOWORK_PORT_BASE
+  TMPDIR=$(mktemp -d /tmp/orca.XXXXXX)
+  export TMPDIR GOTMPDIR="$TMPDIR"
+  trap 'rm -rf -- "$TMPDIR"' EXIT
+  unset GOFLAGS PLAYWRIGHT_CHROMIUM_EXECUTABLE
+  git rev-parse HEAD
+  sha256sum workbench/server/testdata/orca/expected.json web/test/orca/{fixture.mjs,hosted-results-review.mjs,results-fixture.mjs,results-evaluator.go.tmpl}
+  cd web
+  timeout 180 npm ci
+  timeout 720 npm run build:hosted
+  timeout 420 node test/orca/hosted-results-review.mjs
+  timeout --foreground 2100 node test/orca/hosted-results-review.mjs --serve
+  # After Ctrl+C and closing the test window: ordinary control for the empty filter
+  timeout --foreground 600 npm run preview -- --host 127.0.0.1 --port "$AUTOWORK_PORT_BASE" --strictPort
+)
+```
+
+The first check tests Firefox and Playwright Chromium headless shell serially
+on both copies, then stops. `--serve` prints the hashes again and starts only
+the marked loopback preview. Wait for `TEST ONLY — synthetic Results`, then in
+a fresh private Firefox window with Orca press Ctrl+L, enter the printed
+`http://127.0.0.1:PORT/projects`, Enter. Use Tab/Shift+Tab to the named control,
+Enter on buttons/links and **Assumptions**, Space on checkboxes, Home then Down
+to the named option in a select. Use Orca browse and table commands to check
+headers, values, status and focus. Record actual observations separately.
+
+- **Open small example** → require `SYNTHETIC Orca Results. Evidence: SYNTHETIC
+  test only; not measurements`. **Continue to Configuration** → **Validate
+  configuration** → `Configuration valid: 8 points`. Shift+Tab to **Continue to Experiment**
+  → **Run study** once. Wait for `Execution succeeded`, State `finished`,
+  Planned/Completed 8/8, Reused 0, Failed 1, Cancelled 0, Results `complete`.
+  Shift+Tab to **View study results**. Seven successes, six feasible, one infeasible, one
+  Pareto; the failed point has no metrics. Check the rows, not a presumed count
+  announcement.
+- Importing even the three bundled YAML files instead gives **Action failed**:
+  `SYNTHETIC Results: only Open small example is allowed`. **Dismiss error**,
+  then use **Open small example**. Ctrl+R in Results gives `No study is open.`;
+  use **Go to Projects** and repeat to reset. For `Stale hosted build`, digest
+  or identity errors stop and rebuild from matching sources in a fresh directory;
+  for source/anchor drift recheck the fixture, never update hashes automatically.
+- Save any required evidence privately before leaving. Close the test window,
+  Ctrl+C the preview (also ends after 30 minutes). The last command serves
+  ordinary `dist` on the same port. In a **new** private window open `/projects`,
+  repeat the example run with `HZO Device-Array-Circuit Study` and **no**
+  synthetic label. Expect eight completed, none failed. In Results set **Filter
+  runs** to `failed` → **Apply query**: page 1 of 1, 0 results. Close this
+  window and stop only this preview with Ctrl+C. The subshell removes its own
+  temporary directory including private screenshots. Keep raw evidence out of Git.
+
+### Hosted key and keyboard checks
+
+The table below uses **indices, not table positions**. The ID is SHA-256 of
+compact UTF-8 schema-1 JSON in [canonical field order](../../../workbench/experiment/identity.go),
+with `model_version` `synthetic-orca-hosted-v1`, the bundled HZO design
+(levels 16/30, rows **16/32**, ADC bits 4/6 fastest), seed 17 + index,
+`evaluator_version` `synthetic-results-review-v1`, `inputs:null`. Do not use
+local IDs. At each ID press Enter and wait for **Run details and provenance**
+to show that ID; check `manifest.run_id`, `point_index`, seed, both versions,
+design and result in the raw JSON. **Close details** to return.
+
+| Index | Hosted run ID | pJ | ns | µm² | Outcome |
+| --- | --- | ---: | ---: | ---: | --- |
+| 0 | `a3371b8e2cce47147463c986aad7dca833244baf4de628826cb1fb6eea5426f9` | 0 | 10 | 100 | feasible, Pareto |
+| 1 | `388c0c417d72fb252023cd451cebf16f1d9e024d1a068eeaa3832f5d3be9e5bc` | 0 | 11 | 200 | feasible |
+| 2 | `9a8303f5040e833126bada1a522270babe50a8f3a7aa9be2221109398836d1bd` | 3 | 12 | 300 | feasible |
+| 3 | `2a7e0dbb6f3b7fe6d6e55df92ccd1da94f3094e28b540c1b3cf70046d5367209` | 4 | 13 | 400 | feasible |
+| 4 | `ba7364e9fa8bdfd9f33219e0196070dfda348b7ce81b483fc56459fbadeda4ee` | 5 | 14 | 500 | feasible |
+| 5 | `f1dc5d1b49217830ddb62871de003e3ad099402c0d00ca3aab7d4251d8eb8a0a` | 6 | 15 | 600 | feasible |
+| 6 | `2bb15f97b784af2c5367659aa51d26588c1de7c463c3d40c2d93d9c59d556aae` | 7 | 16 | 6000 | infeasible |
+| 7 | `281790cb816f8b32f7db61311ce3f156737cb5701b9ae12360b2d98ff3958bd8` | — | — | — | failed: `synthetic-domain` |
+
+**4 — Read values with the metric and run headers.** Open **Assumptions**:
+`Invented acceptance values; not physics or measurements`. Model `SYNTHETIC
+ORCA FIXTURE v1`; evidence `simulation-default` except `latency_delta_ns`
+(`derived`, `latency_delta_ns = latency_ns - 20 ns (fixed synthetic reference)`).
+These are Go display and accessible strings, **not recorded speech**:
+
+| Metric and index | Display | Accessible value |
+| --- | --- | --- |
+| Energy 0, 1 | `0 pJ` | `0 picojoules` |
+| Polarization 0 | `15 µC/cm²` | `15 microcoulombs per square centimeter` |
+| Current 0 | `1e-12 A` | `1 times 10 to the minus 12 amperes` |
+| Resistance 0 / 2 | `2000 Ω` / `2e+20 Ω` | `2000 ohms` / `2 times 10 to the plus 20 ohms` |
+| Latency delta 0 / 2 / 4 | `-10 ns` / `-8 ns` / `-6 ns` | `minus 10 nanoseconds` / `minus 8 nanoseconds` / `minus 6 nanoseconds` |
+| Probe 0 / 2 | `2 V` / `3 mV` | `2 volts` / `3 millivolts` |
+| Current 2 / 7 | `Not available` | `Not available: Metric was not produced` / `Not available: Run did not succeed` |
+| Marker 0 (raw 9 widgets; evidence retained) | `Not available` | `Not available: Unsupported metric unit "widgets"` |
+
+Check for repeated reasons. `2000 Ω` is not a plus-3 exponent; plus-20 does
+not replace that requirement. No approximation, field help or conflict case here.
+
+**11 — Page and sort.** Use **Browse runs** → **Filter runs** `all`, **Sort
+runs** `energy_pj`, **Descending** off, **Page size** `2`, **Apply query**.
+Read the caption and use **Next runs** three times, then **Previous runs**.
+Check `[1,0] [2,3] [4,5] [6,7]`. Check **Descending** and apply: `[6,5] [4,3]
+[2,1] [0,7]`. The two zeros stay in ascending hosted ID order even across pages;
+7 stays last. Uncheck **Descending**, apply `feasible` (first three ascending
+pages), then `failed` (7 only). Restore `all`. No infeasible filter or
+background Results refresh. Use the ordinary control above for the empty case.
+
+**12 — Compare by ID.** Space on **Select run** 0, then **Compare metrics**:
+`comparison requires 2 to 4 distinct runs`. **Dismiss error**, **Next runs**,
+add 2. Apply `pareto` (only 0 visible); compare again. Both IDs remain in
+**Selected runs** and as column headers. `probe` says `Metric units do not match`;
+no conversion or zero. Restore `all`, advance to page 3, add 4, compare; next
+page add 7 and compare columns 0,2,4,7. Contrast missing and failed current.
+Try 6: `A fifth run was refused; the first four remain selected.` Check the
+same four IDs. Activate **Remove** plus 7's ID; expect 0,2,4. No selected count
+is supplied by the list.
+
+**13 — Plot.** Read **Result plot** on each page, Tab and Shift+Tab across it,
+then reread after selecting. `Energy / Latency. all-filtered-runs` spans pages:
+`all` 7/8, `feasible` 6/6, `failed` 0/1 (`No filtered runs have comparable finite
+energy and latency`). Only 7 is omitted when present. The caption gives counts,
+not the omitted ID/reason (energy or latency unavailable), units (pJ/ns), extrema
+(all: 0–7 / 10–16), findings or mirrored selection text. Use the table for exact
+values; SVG point size/colour is not an announcement.
+
+### Automated setup evidence only — 2027-01-02
+
+Ubuntu 24.04.5, candidate source `6533e4402908d593caf052bb1fcbf5fad77d4cc6`
+plus the test inputs below. RED: before setup, `node test/orca/hosted-results-review.mjs`
+failed in Firefox on ordinary `HZO Device-Array-Circuit Study` instead of the
+synthetic label. GREEN: Firefox 150.0.2 and Chromium 148.0.7778.96 each checked
+all eight table and record identities, all 14 reference cells including accessible
+names, both sort directions, filters, plot membership, comparisons with 2/3/4
+IDs, refusal of 5, removal and rejected study import. Both ordinary controls
+ran their own eight-point example and empty filter. Only same-origin static
+reads observed, no download, stored state or browser errors; reload cleared
+the study. A separate Firefox keyboard smoke used `--serve` through validation,
+completion, Results and reload. These are not Orca speech or focus checks.
+
+The unredirected fingerprint control observed transient `go-build*` events
+in a disposable inherited `GOTMPDIR`; the fresh build and rejected stale copy
+produced none there. Fresh UI/API/core, Research identity and original engine
+digests were checked before deriving the test ID. The original inventory stayed
+unchanged. Record fresh SHA-256 values for each candidate, not these as a baseline:
+
+| Input or output | SHA-256 or identity |
+| --- | --- |
+| UI | `61edd571b68f8564b8f72903463c865bc745b491d405f9e821097a5acd079967` |
+| API | `42652ddb722d9df7cb8444930e9f53607fb51722cd2d28e503f88208850ec711` |
+| Core / normal Research build | `620b8307653cf1763c40bbc4487ba227f0ce0f310d76c3564d88fcec8b403191` |
+| Normal manifest | `10e0e21da01d8bea098d87ce85526356d63e9bc97a1b92764dc484059b4f5606` |
+| Normal Research WASM | `34f851aa5e648de3924a5c2c4772606ca05f20430bd28584fae895aa213c69f0` |
+| Overlay sources | `6dd84731d57e2e9655014bc7466ac2ea6f8ef0e93a105e656e1f15edf8ce3201` |
+| Test Research build | `orca-results-test-a75f825a2f29cf7af65d45b8b9da2bf0119c2a4048dc717b9cee8b97cca7231d` |
+| Test manifest | `f0cfde1636b4cbe923154833d76312a4092dcf41fcdf5c3e1332bd55a4012f16` |
+| Test Research WASM | `523845eb7852156db4144795c4cc5aa0f6b78975a4408ba946ab2bfdad7afb75` |
+| `expected.json` | `df8c5790557de278455c657949aafc1d7d0dd2382f2adce8351c4fc876e998d5` |
+| `fixture.mjs` | `85b0761673ce435c729f90ee9e3dee953b15d99977fe4837ee468ee57ce4b632` |
+| `hosted-results-review.mjs` | `481d25c14123ef8767bac098ac1ecdf0b58224e9eabe9cebf03de4bdd8159006` |
+| `results-fixture.mjs` | `972005fc2db1ca36c3fa132465a9f6002b36f84b8b5b53d87dd77e64a86b47cb` |
+| `results-evaluator.go.tmpl` | `956eeb09b3f94516cd4614ef13cdbb078118fc63d9509b514a635f458ccd4a06` |
+
+The original tasks, failure criteria and known mismatches still apply. Record
+missing required content, not a waiver. Actual hosted and local Orca acceptance,
+unsupported steps and task 17 remain **NOT RUN**.
