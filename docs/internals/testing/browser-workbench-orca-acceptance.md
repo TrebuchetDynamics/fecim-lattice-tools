@@ -319,6 +319,54 @@ normal assets   4a7e479fe9ca7fae20d46b7cc2339ec2618b52e6d5544a0d960bae1609ff46d6
 
 **Failure criteria:** Main UI/Orca control freezes behind a synchronous compute call; per-point speech flood; TypeScript calculates a scientific result/default; cancellation claims persisted server semantics; caps are enforced only in JS or by silent downsampling; a reload invents saved/reused runs; unavailable WASM causes automatic localhost fallback. Cap/performance qualification and exact native/WASM results parity need separate automated evidence; no number is certified by speech alone.
 
+### 2027-01-01 — Task 16 hosted Research cancellation only (TEST ONLY)
+
+Use the [standalone check](../../../web/test/orca/hosted-cancel.mjs) for a controlled stop **before the second evaluation**. The first point runs normally. A [temporary Go overlay](../../../web/test/orca/fixture.mjs) publishes progress, releases the bridge lock and waits for cancellation at the second yield of each run. The UI, polling, Worker and Go evaluation/settlement are real. Only the private copy's Research WASM, its build identity and its manifest digest differ. Never deploy this copy or use it to qualify the normal build.
+
+**Terminal setup.** From the isolated checkout root on Linux use Go 1.26.12, Node 24.19.0, npm 11.17.0 and the [preinstalled Playwright browsers](../../../web/README.md). Reserve `AUTOWORK_PORT_BASE` through `+16` for this lane; set the assigned base first (standalone example: `export AUTOWORK_PORT_BASE=20200`). Run serially, without a local engine:
+
+```sh
+(
+  set -e
+  : "${AUTOWORK_PORT_BASE:?Set the assigned loopback base port}"
+  export AUTOWORK_PORT_BASE
+  TMPDIR=$(mktemp -d /tmp/orca.XXXXXX)
+  export TMPDIR
+  trap 'rm -rf -- "$TMPDIR"' EXIT
+  cd web
+  timeout 150 npm ci
+  timeout 180 npm run build:hosted
+  unset PLAYWRIGHT_CHROMIUM_EXECUTABLE
+  timeout 180 node test/orca/hosted-cancel.mjs
+  timeout 600 node test/orca/hosted-cancel.mjs --serve
+)
+```
+
+Use the locked Playwright Chromium **headless shell** for the automated check. The block clears any Chromium override in its subshell: full Chrome can report a `/favicon.ico` 404 and fail the console check. The first invocation checks both browsers and stops both previews. `--serve` prepares a new copy and starts only its strict-port Vite preview. Record the candidate and both identities from the terminal. Wait for `TEST ONLY — Orca task 16` and open **that** `http://127.0.0.1:PORT/projects` in a fresh private Firefox window with Orca. The printed Research build must start with `orca-task16-test-` and the served SHA-256 must match its test digest, not the normal one. The page looks the same; there is no in-app test badge. Do not use an existing tab, another server, developer tools or personal data.
+
+1. Use Tab/Shift+Tab and Enter. Activate **Open small example**. Wait for **Current project**, then Shift+Tab to **Experiment** in Study steps and activate it. Read the refresh warning. Activate **Run study** once.
+2. Use Orca browse commands to read the Experiment list: State `running`, Planned 8, Completed 1, Reused 0, Failed 0, Cancelled 0, Results state `unavailable`. Read it again after a few seconds. **Cancel experiment** stays enabled. Navigate to **Documentation**, read from the document, press Alt+Left (Back), and confirm the same counts and control. Record progress announcements separately from what you had to read yourself.
+3. Tab to **Cancel experiment** and press Enter. “Cancellation requested; waiting for Go to settle” is not a result and may be brief. Wait for **Execution cancelled** and State `cancelled`: 1 of 8 committed, 0 reused, 0 failed, 7 cancelled/not evaluated, Results `partial`. Follow **View study results**; read the table headers and the single retained run ID.
+4. Follow **Projects** → **Close project**. After “Study closed”, open the example again. **Experiment** must say “No execution started”, with no progress list and Cancel disabled. Record any stale text below it. Repeat the run and cancellation, checking the new State and counts rather than the message alone. With the row present in Results, press Ctrl+R. Expect “No study is open.” and no table, not resumption or saved work.
+
+**Stop/recover.** The checkpoint has a five-minute safety timer per run. Expiry returns an error (**Execution failed**, not cancellation); the UI does not name the timeout. Finished, failed, unknown, stuck or acknowledgement alone never pass. Record the failure, close the private window, stop the preview with Ctrl+C and rerun the block with a fresh window. The terminal command also stops after ten minutes. For a busy port use the assigned free lane; for stale assets rebuild from the matching clean checkout. For bridge drift or an ambiguous anchor stop and recheck the fixture against source, never bypass the guard.
+
+**Automated setup evidence only (2027-01-01).** Candidate `4b54b99047a9b9c5295c8d969360d4f6807ff5ab`, Research `fecim-module/1`, `research-memory/1`, `go1.26.12`. SHA-256 values for this run (record fresh values for a new candidate):
+
+| Item | Value |
+| --- | --- |
+| UI | `61edd571b68f8564b8f72903463c865bc745b491d405f9e821097a5acd079967` |
+| API | `42652ddb722d9df7cb8444930e9f53607fb51722cd2d28e503f88208850ec711` |
+| Normal build | `d050f76a901799b0014c2f74625e5781ca220c5ff87832076842fe217e034278` |
+| Normal manifest | `370fa91dce881f19c1a0618c72e433c249a9991546a68a133aedf9ec9447a801` |
+| Normal Research WASM | `4b0765a869c58928987076edb2c7cf979f7d58cb27ded4901b4ba77b210bc0a1` |
+| Overlay source | `e78802996b153df6177cd524a87bad91bbd0978a1bd566eac84041df0f672d2b` |
+| Test build | `orca-task16-test-8c9eaa7d0014372177efa9c2405efd4ec3ea521771ba2cd7ff44dfcb153eb6d5` |
+| Test manifest | `96794b3360a479d14cb06998abec824245219e3793845a6822645597fdfd06ad` |
+| Served test Research WASM | `9902db017d9b8cbec92662e73be6eba23e017b32e28540670903796c1e5d19da` |
+
+Before the overlay, the standalone assertion saw `finished`, 8/8, `complete` instead of `running`, 1/8. With the overlay, Firefox 150.0.2 and Chromium 148.0.7778.96 held 1/8 across repeated reads and Documentation/Back, settled at 1 committed and 7 cancelled, showed one row, reopened with no active job and lost the result on reload. Leaving the checkpoint alone for five minutes in Firefox produced “Execution failed” with one committed and zero cancelled. Both normal controls completed with eight rows. Original asset hashes were unchanged. These are browser checks, not manual results.
+
 ### 2027-01-01 — Task 16 setup: hosted Research startup and dimension limit
 
 This [standalone check](../../../web/test/orca/hosted-recovery.mjs) supplies a
@@ -457,6 +505,10 @@ The listener contract checks delivery of the real 400; the separate Playwright
 focus/alert check delays a response privately, not for a human tester. Task 2
 criteria are unchanged. Hosted delay is not supplied. Actual Orca speech and
 focus remain **NOT RUN**.
+
+### 2027-01-01 — Task 16 hosted cancellation setup correction
+
+The [test-only Research checkpoint](#2027-01-01--task-16-hosted-research-cancellation-only-test-only) supplies only the in-flight cancellation and ephemeral-state exercise. The Experiment list exposes counts, but the running live message can remain “Experiment started” rather than announcing count progress. Both browsers also displayed the previous “Execution cancelled” below “No execution started” after close and reopen. That stale text is not a new outcome. Report missing required content as a failure; reading the list does not substitute for an announcement. Record unsupported steps as NOT RUN. This does not supply hard-restart, startup-failure or cap fixtures, or establish performance, numerical parity or unmodified-build acceptance. All original criteria stand. Actual Orca speech and focus remain **NOT RUN**.
 
 ### 2027-01-01 — Task 16 hosted Research setup observations, not acceptance
 
