@@ -319,6 +319,89 @@ normal assets   4a7e479fe9ca7fae20d46b7cc2339ec2618b52e6d5544a0d960bae1609ff46d6
 
 **Failure criteria:** Main UI/Orca control freezes behind a synchronous compute call; per-point speech flood; TypeScript calculates a scientific result/default; cancellation claims persisted server semantics; caps are enforced only in JS or by silent downsampling; a reload invents saved/reused runs; unavailable WASM causes automatic localhost fallback. Cap/performance qualification and exact native/WASM results parity need separate automated evidence; no number is certified by speech alone.
 
+### 2027-01-01 — Task 16 setup: hosted Research startup and dimension limit
+
+This [standalone check](../../../web/test/orca/hosted-recovery.mjs) supplies a
+startup fault, **not** an in-flight pause. Use a fresh isolated Linux checkout,
+Go 1.26.12, Node 24.19.0, npm 11.17.0 and the installed Firefox and Chromium
+from the [web setup](../../../web/README.md) and [Playwright config](../../../web/playwright.config.mjs).
+Reserve `AUTOWORK_PORT_BASE` through `+16`; use the assigned base in both
+terminals (standalone example: 20200). Do not start the native application.
+
+From the repository root in Bash, run this once per session. The first Node
+command checks both engines automatically and stops them. The second starts a
+**new** broken copy for keyboard use. Leave that terminal open.
+
+```bash
+(
+  set -eu
+  umask 077
+  export AUTOWORK_PORT_BASE=${AUTOWORK_PORT_BASE:-20200}
+  tmp=$(mktemp -d /tmp/orca16.XXXXXX)
+  trap 'rm -rf -- "$tmp"' EXIT
+  export TMPDIR=$tmp
+  timeout 10 sha256sum examples/research-design-workbench/*.yaml workbench/moduleapi/research/example/*.yaml
+  cd web
+  timeout 240 npm ci
+  timeout 240 npm run build:hosted
+  timeout 10 sha256sum dist/index.html dist/engine/manifest.json dist/engine/research.wasm
+  timeout 180 node test/orca/hosted-recovery.mjs
+  timeout --foreground 1860 node test/orca/hosted-recovery.mjs --manual
+  timeout 10 sha256sum dist/index.html dist/engine/manifest.json dist/engine/research.wasm
+)
+```
+
+The helper checks `modules.research.wasm` and `assets["research.wasm"]` in
+`dist/engine/manifest.json`. Vite preview serves only the private copy on
+`127.0.0.1` at the strict base port. The helper compares every file hash:
+only `engine/research.wasm` is absent; even the manifest is unchanged. It
+prints the served digest before and after restoration. To check independently,
+run this in a second Bash terminal **both times**. Expect the `dist/index.html`
+hash first (Vite SPA fallback), the manifest's Research digest second. Stop
+on any mismatch; do not rebuild or edit files during the session.
+
+```bash
+set -o pipefail
+timeout 15 curl --noproxy '*' -fsS --max-time 10 "http://127.0.0.1:${AUTOWORK_PORT_BASE:-20200}/engine/research.wasm" | sha256sum
+```
+
+1. In a fresh Firefox profile use Ctrl+L, enter the printed `/projects` URL
+   and press Enter. Use Tab/Shift+Tab and Enter for controls and links, and
+   Orca browse commands for headings, messages and tables. Activate **Open
+   small example**. Check **Action failed** and the hash error below. There
+   must be no **Current project**, configuration link or successful execution.
+2. Shift+Tab back to **Documentation** in primary navigation and activate it.
+   Read the **Document reader** overview. Shift+Tab back to **Projects** and
+   activate it. Keep the same tab, without reloading.
+   Alt+Tab to the first terminal, type `restore` and press Enter. This writes
+   only the verified bytes held from this build. Check the new hash, then
+   return to the tab. **Open small example** must still give the same fault.
+3. Tab to **Reset research Worker**, press Enter, then Shift+Tab back to
+   **Open small example** and press Enter. Follow
+   **Continue to Configuration**, activate **Validate configuration** and
+   check “Configuration valid: 8 points”. Follow **Projects**, then **Close
+   project**. Check “Study closed; open an example or project to continue”
+   and that **Reset research Worker** is available again.
+4. Tab to **Reset research Worker** without activating it, then Shift+Tab to
+   **Import study byte bundle** and press Enter. In the native chooser go to
+   `examples/research-design-workbench` in the checkout (Ctrl+L, absolute
+   directory path, Enter). Select `design.yaml`, `project.yaml`, `sweep.yaml`
+   together (Ctrl+A in the file list if only those three are present), then
+   Enter. Check the dimension alert below, **not** a shortened study or run.
+   With no project open, Tab from the alert to **Import study byte bundle**
+   and repeat with the three files in
+   `workbench/moduleapi/research/example`. These are study inputs, not results.
+5. Validate the imported configuration as in step 3. From **Validate
+   configuration**, Shift+Tab to **Continue to Experiment** and press Enter.
+   Check “No execution started”. Activate **Run study**. Wait for “Execution
+   succeeded: 8 of 8 points committed; 0 reused, 0 failed, 0 cancelled.”
+   Shift+Tab until **View study results** has focus and press Enter. Both
+   links precede their buttons. Count eight data rows, then press Ctrl+R.
+   Check “No study is open.” and no rows. Close the tab. Type `quit`
+   and Enter at the first terminal to stop preview and remove its copy
+   (30-minute session limit). Compare the original hashes with the preflight
+   values.
+
 ## 17. Hosted read-only result import and one-app parity
 
 **Start state:** Both deployment profiles from the same candidate; user-selected synthetic results bundle, malformed/oversized alternatives and known expected read-only data. No local server for the hosted part.
@@ -374,6 +457,77 @@ The listener contract checks delivery of the real 400; the separate Playwright
 focus/alert check delays a response privately, not for a human tester. Task 2
 criteria are unchanged. Hosted delay is not supplied. Actual Orca speech and
 focus remain **NOT RUN**.
+
+### 2027-01-01 — Task 16 hosted Research setup observations, not acceptance
+
+The December “No Worker ready or error fixtures” note is superseded **only**
+for [Research startup](#2027-01-01--task-16-setup-hosted-research-startup-and-dimension-limit).
+Ubuntu 24.04.5, Playwright 1.60.0, Firefox 150.0.2 and Chromium 156.0.8078.149,
+hosted candidate `4b54b99047a9b9c5295c8d969360d4f6807ff5ab`:
+
+- Both engines: **Action failed** — “Browser Worker interrupted; execution
+  outcome unknown. Discard the interrupted study to retry. Error: asset hash
+  mismatch”. The missing URL returned HTTP 200 `text/html` (index), not a
+  WASM 404. No project opened. Documentation remained readable. Restoring
+  HTTP 200 `application/wasm` alone did not retry: same alert, no new Worker
+  or Research fetch. The message says discard, but there is no study to
+  discard. **Reset research Worker** then **Open small example** started a
+  fresh Worker in the same tab and validated eight points.
+- **Declared**, not measured maxima: 8 MiB total input, 1 MiB per YAML,
+  256 points and 32 × 32 arrays before expansion. See the [Go byte loader](../../../workbench/project/bytes.go)
+  and [Research bridge](../../../workbench/moduleapi/research/bridge.go),
+  not a measured capacity manifest.
+- **Exercised** after close: 32/64-row sweep → **Action failed** —
+  “sweep.yaml: sweep exceeds admitted dimension”. No truncation, open project
+  or run. The alert itself has neither the limit nor local-run instructions;
+  separate Projects text describes the limits and local application. The
+  16/32-row import validated eight points without starting. Explicit run:
+  eight committed, none reused, failed or cancelled; eight result rows.
+  Reload on Results: “No study is open.” No uploads, downloads, native
+  probes or fallback observed; only same-origin static GETs (Chromium also
+  reported a missing favicon). Cookies, local/session storage, IndexedDB and
+  Cache Storage were empty at Results and after reload.
+
+Setup fingerprints (SHA-256; tree hashes cover JSON maps of relative file
+names to file hashes in sorted depth-first order, as printed by the helper).
+The restored copy and original `dist` both matched the complete candidate.
+
+```text
+candidate  05d2092a57b1f84d48ff9de8e7074230abe9dfc0aec89ede5ff1c36d997fb4cb
+missing    ef823c7da42d455dcc32e8ab350f0332c4b11e8d2fbd935bc742076d709e2b58
+manifest   370fa91dce881f19c1a0618c72e433c249a9991546a68a133aedf9ec9447a801
+UI         61edd571b68f8564b8f72903463c865bc745b491d405f9e821097a5acd079967
+Go build   d050f76a901799b0014c2f74625e5781ca220c5ff87832076842fe217e034278
+index.html 0f0f4af715d7a74308c805fe37c4bf894fd79c5f62e179f7b2fa9875d32fb869
+research   4b0765a869c58928987076edb2c7cf979f7d58cb27ded4901b4ba77b210bc0a1
+project.yaml (both) 0a5a0279ca093252c7391e153ebd3edd1527008c6f3cdc073e096790c97cbe92
+design.yaml  (both) ccc1a38c863304a4d5e18639be7b29f2895757fdf00f5a9caa11ab90fbf95835
+sweep.yaml (16/32)  053151898771542025d0d93c4d64ddebfa24a86aea9fc5896860f3e35cbe30a8
+sweep.yaml (32/64)  9402c96815714e4751bb84d134b9286be54e4f9e8cead3c49ac58ccd1d072490
+```
+
+Raw `.wasm` bytes: Research 5,413,426; Docs 5,930,214; Hysteresis 5,717,037;
+Crossbar 4,813,976; Circuits 4,899,408; Comparison 4,603,392. Sizes are not
+performance evidence. **NOT RUN** here: actual Orca speech and focus,
+controlled in-flight work, responsiveness/progress and cancellation, maximum
+capacity or parity qualification, other module calculations and task 17
+(results-bundle import). The original criteria and human gate still apply.
+
+**2027-01-01 rebuild after integrating `ee1756cd`:** On candidate
+`d1ef158942df9f01c891f4d0c29cb231898aeda1`, Firefox 150.0.2 and Chromium
+headless shell 148.0.7778.96 repeated the startup and admission checks above
+(31 static reads each). The same HTML fallback, two alerts, explicit reset,
+eight rows and empty reload were observed. UI, index, YAML hashes and module
+sizes were unchanged. The Go build changed; use the fresh manifest, not the
+historical Research digest. The restored tree again matched the original.
+
+```text
+candidate  f6bbfae8ca70b84420373425897df27bb3f2f228efd8d239607388e2b0291581
+missing    af9242100c86d0cfc831f2182474f1408f7277a18ad9e8458180dad6a3131da8
+manifest   10e0e21da01d8bea098d87ce85526356d63e9bc97a1b92764dc484059b4f5606
+Go build   620b8307653cf1763c40bbc4487ba227f0ce0f310d76c3564d88fcec8b403191
+research   34f851aa5e648de3924a5c2c4772606ca05f20430bd28584fae895aa213c69f0
+```
 
 ## 2027-01-01 — local setup for tasks 4 and 11–13 (NOT RUN)
 
